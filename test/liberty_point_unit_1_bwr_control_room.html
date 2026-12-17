@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Liberty Point Unit 1 — US-BWR Main Control Room</title>
+<style>
+  /* STRICTLY ZERO GRADIENTS - Flat solid colors & mechanical bevels only */
+  :root {
+    --navy: #182B49;
+    --navy-dark: #0F1D33;
+    --crimson: #A61C2E;
+    --brass: #B58900;
+    --panel-bg: #D4DBE2;
+    --cabinet-bg: #DDE2E8;
+    --cabinet-hi: #E8ECF1;
+    --paper: #F9FAFB;
+    --bevel-light: #FFFFFF;
+    --bevel-dark: #8D97A5;
+    --shadow-hard: #7C8796;
+    --nameplate-bg: #1E2733;
+    --nameplate-fg: #F1F5F9;
+    --ink: #0F172A;
+    --ink-muted: #475569;
+    --pipe-steam: #C2410C;
+    --pipe-fw: #0369A1;
+    --pipe-core: #2563EB;
+    --pipe-recirc: #0F766E;
+    --pipe-eccs: #15803D;
+    --bus-ac: #1E293B;
+    --bus-dc: #6D28D9;
+    --dead: #94A3B8;
+    --crit: #D92626;
+    --warn: #E59800;
+    --stat: #0284C7;
+    --ok: #15803D;
+    --font-ui: "Bahnschrift", "Arial Narrow", "Segoe UI", Arial, sans-serif;
+    --font-mono: "Consolas", "Liberation Mono", "Courier New", monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background-color: var(--panel-bg);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    line-height: 1.25;
+    overflow-x: hidden;
+  }
+
+  /* Earthquake shake keyframes */
+  @keyframes quake-obe {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-2px, 1px); }
+    40% { transform: translate(2px, -1px); }
+    60% { transform: translate(-1px, -2px); }
+    80% { transform: translate(1px, 2px); }
+  }
+  @keyframes quake-sse {
+    0%, 100% { transform: translate(0, 0); }
+    10% { transform: translate(-5px, 3px); }
+    20% { transform: translate(5px, -4px); }
+    30% { transform: translate(-4px, -3px); }
+    40% { transform: translate(6px, 2px); }
+    50% { transform: translate(-5px, 4px); }
+    60% { transform: translate(4px, -5px); }
+    70% { transform: translate(-3px, 2px); }
+    80% { transform: translate(5px, 1px); }
+    90% { transform: translate(-4px, -2px); }
+  }
+  .shake-obe { animation: quake-obe 0.28s infinite; }
+  .shake-sse { animation: quake-sse 0.16s infinite; }
+
+  /* Hard-bevel flat panel utilities */
+  .bevel-out {
+    background-color: var(--cabinet-bg);
+    border-top: 2px solid var(--bevel-light);
+    border-left: 2px solid var(--bevel-light);
+    border-right: 2px solid var(--bevel-dark);
+    border-bottom: 2px solid var(--bevel-dark);
+  }
+  .bevel-in {
+    background-color: var(--paper);
+    border-top: 2px solid var(--bevel-dark);
+    border-left: 2px solid var(--bevel-dark);
+    border-right: 2px solid var(--bevel-light);
+    border-bottom: 2px solid var(--bevel-light);
+  }
+  .nameplate {
+    background-color: var(--nameplate-bg);
+    color: var(--nameplate-fg);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 700;
+    font-size: 10px;
+    padding: 2px 6px;
+    border: 1px solid #0B111A;
+    display: inline-block;
+  }
+  .mono { font-family: var(--font-mono); }
+
+  /* Flat mechanical push button */
+  .hw-btn {
+    font-family: var(--font-ui);
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background-color: #E8ECF1;
+    color: var(--ink);
+    border-top: 2px solid #FFFFFF;
+    border-left: 2px solid #FFFFFF;
+    border-right: 2px solid #64748B;
+    border-bottom: 2px solid #64748B;
+    padding: 4px 8px;
+    cursor: pointer;
+    box-shadow: 1px 1px 0 #475569;
+    user-select: none;
+  }
+  .hw-btn:active, .hw-btn.pressed {
+    border-top: 2px solid #64748B;
+    border-left: 2px solid #64748B;
+    border-right: 2px solid #FFFFFF;
+    border-bottom: 2px solid #FFFFFF;
+    box-shadow: none;
+    transform: translate(1px, 1px);
+  }
+  .hw-btn.navy { background-color: var(--navy); color: #FFFFFF; border-color: #3B5580 #0B1322 #0B1322 #3B5580; }
+  .hw-btn.crimson { background-color: var(--crimson); color: #FFFFFF; border-color: #D84A5C #5C0F19 #5C0F19 #D84A5C; }
+  .hw-btn.amber { background-color: #E59800; color: #111827; border-color: #FCD34D #92400E #92400E #FCD34D; }
+  .hw-btn.green { background-color: #15803D; color: #FFFFFF; border-color: #4ADE80 #0C4B24 #0C4B24 #4ADE80; }
+  .hw-btn.active-speed { background-color: var(--brass); color: #FFFFFF; border-color: #FDE047 #713F12 #713F12 #FDE047; }
+
+  /* App shell */
+  #app {
+    max-width: 1680px;
+    margin: 0 auto;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* 1. MASTHEAD */
+  .masthead {
+    background-color: var(--navy);
+    color: #FFFFFF;
+    border-bottom: 4px solid var(--crimson);
+    border-top: 2px solid var(--brass);
+    padding: 6px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    box-shadow: 2px 2px 0 var(--shadow-hard);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1.1;
+    color: #FFFFFF;
+  }
+  .brand-sub {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    color: #CBD5E1;
+    font-family: var(--font-mono);
+  }
+  .top-telemetry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .tele-box {
+    background-color: var(--navy-dark);
+    border: 1px solid #475569;
+    padding: 2px 7px;
+    text-align: center;
+    min-width: 68px;
+  }
+  .tele-lbl {
+    font-size: 8px;
+    color: #94A3B8;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .tele-val {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: #F8FAFC;
+  }
+  .tele-mode {
+    min-width: 128px;
+    background-color: #15803D;
+    border: 2px solid #86EFAC;
+  }
+  .tele-mode.warn { background-color: #B45309; border-color: #FCD34D; }
+  .tele-mode.crit { background-color: #B91C1C; border-color: #FCA5A5; }
+  .alarm-pill {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 11px;
+    padding: 3px 6px;
+    border: 1px solid #0F172A;
+    min-width: 56px;
+    text-align: center;
+  }
+  .alarm-pill.crit-on { background-color: var(--crit); color: #FFFFFF; }
+  .alarm-pill.warn-on { background-color: var(--warn); color: #111827; }
+  .alarm-pill.off { background-color: #334155; color: #94A3B8; }
+  .top-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* 2. ANNUNCIATOR RACK */
+  .annunciator-rack {
+    background-color: #1E2733;
+    border: 2px solid #0B111A;
+    padding: 4px;
+    box-shadow: 2px 2px 0 var(--shadow-hard);
+  }
+  .annun-grid {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 3px;
+  }
+  @media (max-width: 1100px) {
+    .annun-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  }
+  @media (max-width: 680px) {
+    .annun-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .annun-tile {
+    background-color: #D5DAE1;
+    color: #334155;
+    border-top: 2px solid #F1F5F9;
+    border-left: 2px solid #F1F5F9;
+    border-right: 2px solid #64748B;
+    border-bottom: 2px solid #64748B;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-align: center;
+    padding: 5px 2px;
+    line-height: 1.05;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+  .annun-tile.crit { background-color: #D92626; color: #FFFFFF; border-color: #FCA5A5 #7F1D1D #7F1D1D #FCA5A5; }
+  .annun-tile.warn { background-color: #E59800; color: #111827; border-color: #FDE68A #92400E #92400E #FDE68A; }
+  .annun-tile.stat { background-color: #0284C7; color: #FFFFFF; border-color: #BAE6FD #075985 #075985 #BAE6FD; }
+  /* Hard solid-state flash class toggled by JS every 450ms */
+  .annun-tile.flash-off {
+    background-color: #D5DAE1 !important;
+    color: #1E293B !important;
+  }
+
+  /* 3. MAIN OPERATIONAL DISPLAY */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    gap: 5px;
+  }
+  @media (max-width: 1120px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .panel-header {
+    background-color: var(--cabinet-hi);
+    border-bottom: 2px solid var(--bevel-dark);
+    padding: 3px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .panel-meta {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-muted);
+    font-weight: 700;
+  }
+
+  /* Vessel + Edgewise Indicators */
+  .vessel-wrap {
+    display: grid;
+    grid-template-columns: 1fr 164px;
+    gap: 4px;
+    padding: 4px;
+  }
+  @media (max-width: 600px) {
+    .vessel-wrap { grid-template-columns: 1fr; }
+  }
+  .edgewise-rack {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background-color: #CBD5E1;
+    border: 1px solid #64748B;
+    padding: 4px;
+  }
+  .edge-meter {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background-color: #F8FAFC;
+    border: 1px solid #475569;
+    padding: 3px 2px;
+  }
+  .edge-lbl {
+    font-size: 8px;
+    font-weight: 800;
+    color: #1E293B;
+    letter-spacing: 0.04em;
+    margin-bottom: 2px;
+    text-align: center;
+  }
+  .edge-track {
+    position: relative;
+    width: 16px;
+    height: 210px;
+    background-color: #E2E8F0;
+    border: 1px solid #334155;
+    overflow: hidden;
+  }
+  .edge-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background-color: #0369A1;
+  }
+  .edge-mark {
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    height: 2px;
+    background-color: #DC2626;
+    z-index: 2;
+  }
+  .edge-val {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    color: #0F172A;
+    margin-top: 2px;
+    text-align: center;
+  }
+
+  /* Right column stack */
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .tab-bar {
+    display: flex;
+    gap: 2px;
+    background-color: #94A3B8;
+    padding: 2px 2px 0 2px;
+    border-bottom: 2px solid #475569;
+  }
+  .tab-btn {
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 4px 8px;
+    border: 1px solid #475569;
+    border-bottom: none;
+    background-color: #CBD5E1;
+    color: #334155;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background-color: var(--paper);
+    color: var(--navy);
+    border-top: 2px solid var(--crimson);
+  }
+  .tab-body {
+    background-color: var(--paper);
+    padding: 4px;
+    height: 158px;
+    overflow-y: auto;
+  }
+  .soe-row {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 2px 4px;
+    border-bottom: 1px solid #E2E8F0;
+    display: flex;
+    gap: 6px;
+  }
+  .badge {
+    font-weight: 800;
+    padding: 0 4px;
+    font-size: 9px;
+    min-width: 38px;
+    text-align: center;
+    color: #FFFFFF;
+  }
+  .badge.CRIT { background-color: var(--crit); }
+  .badge.WARN { background-color: var(--warn); color: #111827; }
+  .badge.OPS { background-color: var(--stat); }
+  .badge.INFO { background-color: #475569; }
+
+  /* 4. BOTTOM OPERATOR DESK (5 HARDWARE BAYS) */
+  .desk-grid {
+    display: grid;
+    grid-template-columns: 1.02fr 1.08fr 1.1fr 1.12fr 1.12fr;
+    gap: 5px;
+  }
+  @media (max-width: 1320px) {
+    .desk-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 820px) {
+    .desk-grid { grid-template-columns: 1fr; }
+  }
+  .bay {
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    box-shadow: 2px 2px 0 var(--shadow-hard);
+  }
+  .bay.crimson-frame { border-top: 4px solid var(--crimson); }
+  .bay.navy-frame { border-top: 4px solid var(--navy); }
+  .bay.green-frame { border-top: 4px solid var(--pipe-eccs); }
+  .bay.amber-frame { border-top: 4px solid var(--brass); }
+  .bay.fault-frame { border-top: 4px solid #7C2D12; background-color: #E2E5E9; }
+
+  .bay-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #94A3B8;
+    padding-bottom: 3px;
+  }
+
+  /* Hinged Scram Guard */
+  .scram-module {
+    background-color: #FDE047;
+    border: 2px solid #1E293B;
+    padding: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .scram-well {
+    position: relative;
+    width: 82px;
+    height: 62px;
+    background-color: #1E293B;
+    border: 2px solid #0B111A;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mushroom-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: #DC2626;
+    border: 3px solid #7F1D1D;
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 9px;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #450A0A;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1;
+  }
+  .mushroom-btn.latched {
+    background-color: #991B1B;
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+  .scram-cover {
+    position: absolute;
+    inset: 2px;
+    background-color: rgba(255, 255, 255, 0.48);
+    border: 2px solid #B91C1C;
+    border-top: 6px solid #B91C1C;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    font-size: 8px;
+    font-weight: 800;
+    color: #7F1D1D;
+    padding-bottom: 2px;
+    transform-origin: top center;
+    transition: transform 0.16s ease;
+  }
+  .scram-cover.open {
+    transform: scaleY(0.18) translateY(-18px);
+    pointer-events: none;
+  }
+
+  /* Hazard Collar (solid diagonal blocks via SVG background or border, zero gradients!) */
+  .hazard-border {
+    border: 3px solid #111827;
+    outline: 2px dashed #E59800;
+    outline-offset: -3px;
+  }
+
+  /* Switch row / modular blocks */
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    background-color: #E8ECF1;
+    border: 1px solid #94A3B8;
+    padding: 3px 5px;
+  }
+  .ctrl-lbl {
+    font-size: 10px;
+    font-weight: 800;
+    color: #1E293B;
+    letter-spacing: 0.03em;
+  }
+  .ctrl-sub {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: #475569;
+  }
+
+  /* ECCS Split-Lens Backlit Pushbuttons */
+  .eccs-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .lens-btn {
+    border-top: 2px solid #FFFFFF;
+    border-left: 2px solid #FFFFFF;
+    border-right: 2px solid #475569;
+    border-bottom: 2px solid #475569;
+    background-color: #CBD5E1;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    text-align: center;
+  }
+  .lens-btn:active { border-color: #475569 #FFFFFF #FFFFFF #475569; }
+  .lens-top {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 2px;
+    background-color: #E2E8F0;
+    color: #0F172A;
+    border-bottom: 1px solid #475569;
+  }
+  .lens-top.running { background-color: #15803D; color: #FFFFFF; }
+  .lens-bot {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px;
+    background-color: #334155;
+    color: #E2E8F0;
+  }
+  .lens-bot.pwr-ok { background-color: #14532D; color: #86EFAC; }
+  .lens-bot.pwr-no { background-color: #7F1D1D; color: #FCA5A5; }
+
+  /* Pistol-grip breaker handle rows */
+  .breaker-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .breaker-card {
+    background-color: #E8ECF1;
+    border: 1px solid #64748B;
+    padding: 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .flag-ind {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border: 1px solid #0F172A;
+    width: 100%;
+    text-align: center;
+  }
+  .flag-closed { background-color: #DC2626; color: #FFFFFF; }
+  .flag-open { background-color: #15803D; color: #FFFFFF; }
+  .flag-edg { background-color: #E59800; color: #111827; }
+
+  /* Fault buttons */
+  .fault-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+  }
+  .fault-sec-lbl {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #FFFFFF;
+    background-color: #475569;
+    padding: 1px 4px;
+    text-transform: uppercase;
+  }
+  .fault-sec-lbl.bdba { background-color: #7F1D1D; }
+
+  /* Flow dash animation */
+  @keyframes pipe-flow {
+    from { stroke-dashoffset: 24; }
+    to { stroke-dashoffset: 0; }
+  }
+  .flow-anim {
+    animation: pipe-flow 0.9s linear infinite;
+  }
+  .flow-fast {
+    animation: pipe-flow 0.45s linear infinite;
+  }
+
+  .phys-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .phys-cell {
+    background-color: #F1F5F9;
+    border: 1px solid #94A3B8;
+    padding: 3px 5px;
+  }
+  .phys-k { font-size: 8px; color: #475569; font-weight: 800; text-transform: uppercase; }
+  .phys-v { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #0F172A; }
+
+  .footer-bar {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    color: #334155;
+    display: flex;
+    justify-content: space-between;
+    padding: 1px 4px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 1. TOP MASTHEAD BAR -->
+  <header class="masthead">
+    <div class="brand">
+      <!-- Authentic Flat Inline US Flag SVG (13 stripes, 50 stars in staggered 6-5 rows, zero gradients) -->
+      <svg id="usFlag" width="66" height="36" viewBox="0 0 190 100" aria-label="United States Flag" style="border:1px solid #FFFFFF;flex-shrink:0;">
+        <rect width="190" height="100" fill="#FFFFFF"/>
+        <g fill="#B22234">
+          <rect y="0" width="190" height="7.69"/>
+          <rect y="15.38" width="190" height="7.69"/>
+          <rect y="30.77" width="190" height="7.69"/>
+          <rect y="46.15" width="190" height="7.69"/>
+          <rect y="61.54" width="190" height="7.69"/>
+          <rect y="76.92" width="190" height="7.69"/>
+          <rect y="92.31" width="190" height="7.70"/>
+        </g>
+        <rect width="76" height="53.85" fill="#1F355C"/>
+        <g id="flagStars" fill="#FFFFFF"></g>
+      </svg>
+
+      <!-- Flat Station Seal SVG (Navy Shield, Gold Atom Rings, Crimson Ribbon - zero gradients) -->
+      <svg width="36" height="36" viewBox="0 0 64 64" aria-label="Liberty Point Station Seal" style="flex-shrink:0;">
+        <path d="M32 3 L56 12 L52 40 L32 60 L12 40 L8 12 Z" fill="#1F355C" stroke="#B58900" stroke-width="3"/>
+        <ellipse cx="32" cy="29" rx="16" ry="6" fill="none" stroke="#FCD34D" stroke-width="2" transform="rotate(0 32 29)"/>
+        <ellipse cx="32" cy="29" rx="16" ry="6" fill="none" stroke="#FCD34D" stroke-width="2" transform="rotate(60 32 29)"/>
+        <ellipse cx="32" cy="29" rx="16" ry="6" fill="none" stroke="#FCD34D" stroke-width="2" transform="rotate(120 32 29)"/>
+        <circle cx="32" cy="29" r="3.5" fill="#FFFFFF"/>
+        <rect x="10" y="42" width="44" height="10" fill="#A61C2E" stroke="#FFFFFF" stroke-width="1"/>
+        <text x="32" y="49.5" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="7" font-weight="bold">UNIT 1</text>
+      </svg>
+
+      <div>
+        <div class="brand-title">LIBERTY POINT NUCLEAR GENERATING STATION — UNIT 1</div>
+        <div class="brand-sub">US-BWR 3,293 MWt / 1,100 MWe | NRC LICENSE NPF-1776 | REGION I | AMERICAN PATRIOT ENERGY CORP.</div>
+      </div>
+    </div>
+
+    <div class="top-telemetry">
+      <div id="modeBox" class="tele-box tele-mode">
+        <div class="tele-lbl" style="color:#E2E8F0;">Plant Mode</div>
+        <div id="valMode" class="tele-val">MODE 1: POWER</div>
+      </div>
+      <div class="tele-box">
+        <div class="tele-lbl">Mission Clock</div>
+        <div id="valClock" class="tele-val">T+00:00:00</div>
+      </div>
+      <div class="tele-box">
+        <div class="tele-lbl">MWt / MWe</div>
+        <div id="valMW" class="tele-val">3293/1100</div>
+      </div>
+      <div id="pillCrit" class="alarm-pill off">CRIT: 0</div>
+      <div id="pillWarn" class="alarm-pill off">WARN: 0</div>
+    </div>
+
+    <div class="top-controls">
+      <button class="hw-btn" data-speed="0" id="spd0">PAUSE</button>
+      <button class="hw-btn active-speed" data-speed="1" id="spd1">1x</button>
+      <button class="hw-btn" data-speed="3" id="spd3">3x</button>
+      <button class="hw-btn" data-speed="10" id="spd10">10x</button>
+      <button class="hw-btn navy" id="btnAudio">AUDIO: OFF</button>
+      <button class="hw-btn amber" id="btnLamp">LAMP TEST</button>
+      <button class="hw-btn" id="btnAck">ACK</button>
+      <button class="hw-btn" id="btnSilence">SILENCE</button>
+      <button class="hw-btn green" id="btnResetTrip">RESET TRIP</button>
+      <button class="hw-btn crimson" id="btnRestart">RESTART SIM</button>
+    </div>
+  </header>
+
+  <!-- 2. OVERHEAD ANNUNCIATOR LIGHTBOX RACK (18 Tiles, 2x9 grid) -->
+  <section class="annunciator-rack" aria-label="Overhead Annunciator Panel">
+    <div id="annunGrid" class="annun-grid"></div>
+  </section>
+
+  <!-- 3. CENTRAL LIVE OPERATIONAL DISPLAY -->
+  <main class="main-grid">
+    <!-- Left-Center: Interactive Core, Vessel & Containment Mimic -->
+    <section class="bevel-out">
+      <div class="panel-header">
+        <span class="nameplate">RPV / Containment &amp; ECCS Mimic</span>
+        <span id="vesselMeta" class="panel-meta">RPV: 1005 PSIG | LVL: +36.0 in | PCT: 595°F</span>
+      </div>
+      <div class="vessel-wrap">
+        <div class="bevel-in" style="padding:2px; overflow:hidden;">
+          <svg id="vesselSvg" viewBox="0 0 540 318" width="100%" height="100%" style="display:block;background:#F9FAFB;">
+            <!-- Containment Outer Drywell & Wetwell Torus -->
+            <path d="M138 220 L138 148 Q138 42 260 42 Q382 42 382 148 L382 220 L422 252 L422 292 L98 292 L98 252 Z"
+                  fill="#F1F5F9" stroke="#334155" stroke-width="3"/>
+            <!-- Dynamic Drywell Steam Tint -->
+            <path id="drywellSteam" d="M140 220 L140 148 Q140 45 260 45 Q380 45 380 148 L380 220 Z"
+                  fill="#E2E8F0" fill-opacity="0.15"/>
+            <text x="148" y="60" font-family="Consolas, monospace" font-size="9" font-weight="bold" fill="#334155">DRYWELL</text>
+            <text id="dwPressTag" x="148" y="72" font-family="Consolas, monospace" font-size="9" font-weight="bold" fill="#0F172A">0.8 psig</text>
+
+            <!-- Wetwell Suppression Pool (Torus) -->
+            <rect x="100" y="258" width="320" height="32" fill="#E2E8F0"/>
+            <rect id="torusWater" x="100" y="268" width="320" height="22" fill="#2563EB"/>
+            <text x="260" y="283" text-anchor="middle" font-family="Consolas, monospace" font-size="9" font-weight="bold" fill="#FFFFFF" id="torusTag">SUPPRESSION POOL (TORUS) — 82°F</text>
+
+            <!-- Main Steam Line -> MSIV -> Turbine -> Condenser -->
+            <path id="pipeSteam" d="M260 66 L260 22 L442 22 L442 52" fill="none" stroke="#C2410C" stroke-width="6" stroke-dasharray="12 6"/>
+            <rect x="330" y="12" width="34" height="20" fill="#1E293B" stroke="#0F172A"/>
+            <text id="msivSvgTxt" x="347" y="25" text-anchor="middle" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#86EFAC">MSIV</text>
+            <!-- Turbine -->
+            <polygon points="418,52 466,42 466,86 418,76" fill="#CBD5E1" stroke="#334155" stroke-width="2"/>
+            <text x="442" y="67" text-anchor="middle" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#0F172A">TURB</text>
+            <!-- Condenser -->
+            <rect x="418" y="102" width="54" height="36" fill="#DBEAFE" stroke="#0369A1" stroke-width="2"/>
+            <text x="445" y="123" text-anchor="middle" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#0369A1">COND</text>
+            <line x1="442" y1="81" x2="442" y2="102" stroke="#C2410C" stroke-width="3"/>
+
+            <!-- Feedwater Return Line -->
+            <path id="pipeFw" d="M445 138 L445 158 L320 158" fill="none" stroke="#0369A1" stroke-width="5" stroke-dasharray="10 6"/>
+            <text x="394" y="152" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#0369A1" id="fwFlowTxt">FW 100%</text>
+
+            <!-- Recirculation Loop -->
+            <path id="pipeRecirc" d="M204 205 L168 205 L168 232 L212 232" fill="none" stroke="#0F766E" stroke-width="4" stroke-dasharray="8 5"/>
+            <text x="150" y="219" text-anchor="end" font-family="Consolas, monospace" font-size="7" font-weight="bold" fill="#0F766E">RECIRC</text>
+
+            <!-- ECCS Left Injection Pipes: HPCI, RCIC, Core Spray A -->
+            <path id="pipeHpci" d="M18 102 L198 102 L198 128" fill="none" stroke="#94A3B8" stroke-width="4" stroke-dasharray="6 4"/>
+            <text x="18" y="97" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#334155">HPCI (DC)</text>
+
+            <path id="pipeRcic" d="M18 134 L198 134" fill="none" stroke="#94A3B8" stroke-width="4" stroke-dasharray="6 4"/>
+            <text x="18" y="129" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#334155">RCIC (DC)</text>
+
+            <path id="pipeCsa" d="M18 168 L204 168" fill="none" stroke="#94A3B8" stroke-width="4" stroke-dasharray="6 4"/>
+            <text x="18" y="163" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#334155">CS-A (1E-A)</text>
+
+            <!-- ECCS Right Injection Pipes: LPCI A/B & Wetwell Vent -->
+            <path id="pipeLpcia" d="M522 188 L320 188" fill="none" stroke="#94A3B8" stroke-width="4" stroke-dasharray="6 4"/>
+            <text x="520" y="183" text-anchor="end" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#334155">LPCI-A (1E-A)</text>
+
+            <path id="pipeLpcib" d="M522 216 L320 216" fill="none" stroke="#94A3B8" stroke-width="4" stroke-dasharray="6 4"/>
+            <text x="520" y="211" text-anchor="end" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#334155">LPCI-B (1E-B)</text>
+
+            <path id="pipeVent" d="M422 272 L498 272 L498 242" fill="none" stroke="#94A3B8" stroke-width="4" stroke-dasharray="6 4"/>
+            <text x="522" y="240" text-anchor="end" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#334155">VENT</text>
+
+            <!-- Reactor Pressure Vessel (RPV) Shell -->
+            <rect x="202" y="68" width="116" height="176" rx="34" ry="30" fill="#E2E8F0" stroke="#1E293B" stroke-width="4"/>
+            <!-- Clipped inside RPV -->
+            <clipPath id="rpvClip">
+              <rect x="204" y="70" width="112" height="172" rx="32" ry="28"/>
+            </clipPath>
+            <g clip-path="url(#rpvClip)">
+              <!-- Steam space background -->
+              <rect x="202" y="68" width="116" height="176" fill="#F8FAFC"/>
+              <!-- Dynamic Water Column -->
+              <rect id="waterRect" x="202" y="114" width="116" height="130" fill="#3B82F6"/>
+              <!-- Boiling Steam Bubbles -->
+              <g id="bubbleGroup" fill="#FFFFFF" fill-opacity="0.75"></g>
+              <!-- Fuel Channel Leak Spray -->
+              <g id="leakSpray" visibility="hidden">
+                <line x1="286" y1="165" x2="314" y2="152" stroke="#0EA5E9" stroke-width="2" stroke-dasharray="3 2"/>
+                <line x1="286" y1="170" x2="314" y2="170" stroke="#0EA5E9" stroke-width="2" stroke-dasharray="3 2"/>
+                <line x1="286" y1="175" x2="314" y2="188" stroke="#0EA5E9" stroke-width="2" stroke-dasharray="3 2"/>
+              </g>
+            </g>
+
+            <!-- Core Shroud -->
+            <rect x="220" y="138" width="80" height="82" fill="none" stroke="#1E293B" stroke-width="2"/>
+            <!-- 7 Fuel Rod Bundles colored dynamically by PCT -->
+            <g id="fuelRods">
+              <rect class="fuel-rod" x="226" y="142" width="7" height="74" fill="#475569"/>
+              <rect class="fuel-rod" x="236" y="142" width="7" height="74" fill="#475569"/>
+              <rect class="fuel-rod" x="246" y="142" width="7" height="74" fill="#475569"/>
+              <rect class="fuel-rod" x="256" y="142" width="7" height="74" fill="#475569"/>
+              <rect class="fuel-rod" x="266" y="142" width="7" height="74" fill="#475569"/>
+              <rect class="fuel-rod" x="276" y="142" width="7" height="74" fill="#475569"/>
+              <rect class="fuel-rod" x="286" y="142" width="7" height="74" fill="#475569"/>
+            </g>
+
+            <!-- Control Rod Blades entering from bottom -->
+            <g id="controlRods">
+              <rect class="ctrl-rod" x="232" y="216" width="4" height="24" fill="#0F172A"/>
+              <rect class="ctrl-rod" x="243" y="216" width="4" height="24" fill="#0F172A"/>
+              <rect class="ctrl-rod" x="254" y="216" width="4" height="24" fill="#0F172A"/>
+              <rect class="ctrl-rod" x="265" y="216" width="4" height="24" fill="#0F172A"/>
+              <rect class="ctrl-rod" x="276" y="216" width="4" height="24" fill="#0F172A"/>
+            </g>
+
+            <!-- Scale Marks: +36", +12.5" L3, TAF (0.0"), BAF (-144") -->
+            <line x1="194" y1="114" x2="206" y2="114" stroke="#0369A1" stroke-width="1.5"/>
+            <text x="191" y="117" text-anchor="end" font-family="Consolas, monospace" font-size="7" fill="#0369A1">+36"</text>
+
+            <line x1="194" y1="128" x2="206" y2="128" stroke="#D97706" stroke-width="1.5"/>
+            <text x="191" y="131" text-anchor="end" font-family="Consolas, monospace" font-size="7" fill="#B45309">L3</text>
+
+            <!-- Bold RED TAF Marker -->
+            <line x1="190" y1="142" x2="328" y2="142" stroke="#DC2626" stroke-width="2" stroke-dasharray="4 2"/>
+            <rect x="330" y="136" width="54" height="12" fill="#DC2626"/>
+            <text x="357" y="145" text-anchor="middle" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#FFFFFF">TAF 0.0"</text>
+
+            <line x1="194" y1="216" x2="206" y2="216" stroke="#475569" stroke-width="1.5"/>
+            <text x="191" y="219" text-anchor="end" font-family="Consolas, monospace" font-size="7" fill="#475569">BAF</text>
+
+            <!-- SRV Relief Indicator -->
+            <text id="srvSvgTxt" x="326" y="88" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#64748B">SRV: AUTO</text>
+          </svg>
+        </div>
+
+        <!-- 6 Crisp Flat Edgewise Bar Indicators -->
+        <div class="edgewise-rack">
+          <div class="edge-meter">
+            <div class="edge-lbl">PWR %</div>
+            <div class="edge-track"><div class="edge-mark" style="bottom:82%;"></div><div id="barPwr" class="edge-fill" style="height:71%;background:#15803D;"></div></div>
+            <div id="numPwr" class="edge-val">100.0%</div>
+          </div>
+          <div class="edge-meter">
+            <div class="edge-lbl">LVL TAF</div>
+            <div class="edge-track"><div class="edge-mark" style="bottom:68%;"></div><div id="barLvl" class="edge-fill" style="height:86%;background:#2563EB;"></div></div>
+            <div id="numLvl" class="edge-val">+36.0"</div>
+          </div>
+          <div class="edge-meter">
+            <div class="edge-lbl">PRESS</div>
+            <div class="edge-track"><div class="edge-mark" style="bottom:78%;"></div><div id="barPress" class="edge-fill" style="height:71%;background:#C2410C;"></div></div>
+            <div id="numPress" class="edge-val">1005</div>
+          </div>
+          <div class="edge-meter">
+            <div class="edge-lbl">PCT °F</div>
+            <div class="edge-track"><div class="edge-mark" style="bottom:48%;"></div><div id="barPct" class="edge-fill" style="height:24%;background:#475569;"></div></div>
+            <div id="numPct" class="edge-val">595°F</div>
+          </div>
+          <div class="edge-meter">
+            <div class="edge-lbl">DW psi</div>
+            <div class="edge-track"><div class="edge-mark" style="bottom:20%;"></div><div id="barDw" class="edge-fill" style="height:6%;background:#0F766E;"></div></div>
+            <div id="numDw" class="edge-val">0.8</div>
+          </div>
+          <div class="edge-meter">
+            <div class="edge-lbl">TORUS</div>
+            <div class="edge-track"><div class="edge-mark" style="bottom:50%;"></div><div id="barTorus" class="edge-fill" style="height:18%;background:#0369A1;"></div></div>
+            <div id="numTorus" class="edge-val">82°F</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right-Center: Live Electrical One-Line Diagram + Tabbed Strip Chart / SOE / EOP / Physics -->
+    <section class="right-col">
+      <!-- Electrical One-Line Diagram -->
+      <div class="bevel-out">
+        <div class="panel-header">
+          <span class="nameplate">Electrical Distribution — One-Line Mimic</span>
+          <span id="elecMeta" class="panel-meta">500kV: LIVE | DC: 100% | BUS 1E-A/B: LIVE</span>
+        </div>
+        <div class="bevel-in" style="padding:2px;">
+          <svg id="elecSvg" viewBox="0 0 560 156" width="100%" height="100%" style="display:block;background:#F9FAFB;">
+            <!-- 500kV Offsite Grid -->
+            <rect id="elGridBox" x="210" y="6" width="140" height="24" fill="#1E293B" stroke="#0F172A" stroke-width="2"/>
+            <text x="280" y="21" text-anchor="middle" font-family="Consolas, monospace" font-size="9" font-weight="bold" fill="#FFFFFF" id="elGridTxt">500 kV SWITCHYARD: LIVE</text>
+
+            <!-- Feeders down to Non-Vital & Vital -->
+            <line id="lnGridMain" x1="280" y1="30" x2="280" y2="52" stroke="#1E293B" stroke-width="4"/>
+            <line id="lnNonVital" x1="120" y1="52" x2="440" y2="52" stroke="#1E293B" stroke-width="3"/>
+
+            <!-- Non-Vital 4.16kV Bus 1A/1B -->
+            <rect id="elNvBox" x="220" y="42" width="120" height="20" fill="#0369A1" stroke="#0F172A"/>
+            <text x="280" y="55" text-anchor="middle" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#FFFFFF" id="elNvTxt">NV 4.16kV (FW/RC)</text>
+
+            <!-- Vital Div I: Bus 1E-A -->
+            <line id="lnTo1EA" x1="120" y1="52" x2="120" y2="80" stroke="#1E293B" stroke-width="3"/>
+            <rect id="el1EABox" x="26" y="80" width="188" height="26" fill="#15803D" stroke="#0F172A" stroke-width="2"/>
+            <text x="120" y="96" text-anchor="middle" font-family="Consolas, monospace" font-size="9" font-weight="bold" fill="#FFFFFF" id="el1EATxt">BUS 1E-A (DIV I): LIVE</text>
+            <!-- EDG-A -->
+            <rect id="elEdgaBox" x="26" y="116" width="84" height="26" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
+            <text x="68" y="128" text-anchor="middle" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#0F172A">EDG-A</text>
+            <text id="elEdgaTxt" x="68" y="138" text-anchor="middle" font-family="Consolas, monospace" font-size="7" fill="#334155">STANDBY</text>
+            <line id="lnEdga" x1="68" y1="106" x2="68" y2="116" stroke="#94A3B8" stroke-width="3" stroke-dasharray="4 3"/>
+            <!-- Loads 1E-A -->
+            <text x="120" y="126" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#1E293B">CS-A / LPCI-A</text>
+            <text id="elLoadATxt" x="120" y="138" font-family="Consolas, monospace" font-size="8" fill="#15803D">AVAILABLE</text>
+
+            <!-- Bus Tie 1E-A <-> 1E-B (Clickable!) -->
+            <line id="lnBusTie" x1="214" y1="93" x2="346" y2="93" stroke="#94A3B8" stroke-width="3" stroke-dasharray="5 3"/>
+            <rect id="elTieBtn" x="242" y="83" width="76" height="20" fill="#15803D" stroke="#0F172A" style="cursor:pointer;"/>
+            <text id="elTieTxt" x="280" y="96" text-anchor="middle" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#FFFFFF" style="cursor:pointer;">TIE: OPEN</text>
+
+            <!-- Vital Div II: Bus 1E-B -->
+            <line id="lnTo1EB" x1="440" y1="52" x2="440" y2="80" stroke="#1E293B" stroke-width="3"/>
+            <rect id="el1EBBox" x="346" y="80" width="188" height="26" fill="#15803D" stroke="#0F172A" stroke-width="2"/>
+            <text x="440" y="96" text-anchor="middle" font-family="Consolas, monospace" font-size="9" font-weight="bold" fill="#FFFFFF" id="el1EBTxt">BUS 1E-B (DIV II): LIVE</text>
+            <!-- EDG-B -->
+            <rect id="elEdgbBox" x="450" y="116" width="84" height="26" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
+            <text x="492" y="128" text-anchor="middle" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#0F172A">EDG-B</text>
+            <text id="elEdgbTxt" x="492" y="138" text-anchor="middle" font-family="Consolas, monospace" font-size="7" fill="#334155">STANDBY</text>
+            <line id="lnEdgb" x1="492" y1="106" x2="492" y2="116" stroke="#94A3B8" stroke-width="3" stroke-dasharray="4 3"/>
+            <!-- Loads 1E-B -->
+            <text x="442" y="126" text-anchor="end" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#1E293B">LPCI-B / RHR-B</text>
+            <text id="elLoadBTxt" x="442" y="138" text-anchor="end" font-family="Consolas, monospace" font-size="8" fill="#15803D">AVAILABLE</text>
+
+            <!-- 125V DC Vital Battery -->
+            <rect id="elDcBox" x="220" y="116" width="120" height="28" fill="#6D28D9" stroke="#0F172A" stroke-width="2"/>
+            <text x="280" y="128" text-anchor="middle" font-family="Consolas, monospace" font-size="8" font-weight="bold" fill="#FFFFFF">125V DC VITAL BATT</text>
+            <text id="elDcTxt" x="280" y="139" text-anchor="middle" font-family="Consolas, monospace" font-size="8" fill="#EDE9FE">100% (FLOAT)</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Tabbed Strip Chart / SOE / EOP / Physics -->
+      <div class="bevel-out">
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="chart">Strip Chart</button>
+          <button class="tab-btn" data-tab="soe">SOE / Alarm Log</button>
+          <button class="tab-btn" data-tab="eop">EOP / Tech Spec</button>
+          <button class="tab-btn" data-tab="phys">Physics &amp; Bus</button>
+        </div>
+
+        <div id="tab-chart" class="tab-body">
+          <svg id="chartSvg" viewBox="0 0 540 140" width="100%" height="136" style="display:block;background:#FFFDF5;border:1px solid #94A3B8;">
+            <!-- Crisp graph paper grid -->
+            <g stroke="#E2E8F0" stroke-width="1">
+              <line x1="0" y1="28" x2="540" y2="28"/>
+              <line x1="0" y1="56" x2="540" y2="56"/>
+              <line x1="0" y1="84" x2="540" y2="84"/>
+              <line x1="0" y1="112" x2="540" y2="112"/>
+              <line x1="90" y1="0" x2="90" y2="140"/>
+              <line x1="180" y1="0" x2="180" y2="140"/>
+              <line x1="270" y1="0" x2="270" y2="140"/>
+              <line x1="360" y1="0" x2="360" y2="140"/>
+              <line x1="450" y1="0" x2="450" y2="140"/>
+            </g>
+            <!-- Red dashed TAF baseline (level 0.0" mapped to y=84) -->
+            <line x1="0" y1="84" x2="540" y2="84" stroke="#DC2626" stroke-width="1.2" stroke-dasharray="5 3"/>
+            <text x="4" y="81" font-family="Consolas, monospace" font-size="7" font-weight="bold" fill="#DC2626">TAF 0.0"</text>
+
+            <polyline id="penPwr" fill="none" stroke="#15803D" stroke-width="2" points=""/>
+            <polyline id="penLvl" fill="none" stroke="#2563EB" stroke-width="2" points=""/>
+            <polyline id="penPress" fill="none" stroke="#C2410C" stroke-width="1.5" points=""/>
+            <polyline id="penPct" fill="none" stroke="#DC2626" stroke-width="1.5" points=""/>
+
+            <!-- Legend -->
+            <rect x="330" y="3" width="206" height="14" fill="#FFFFFF" stroke="#CBD5E1"/>
+            <text x="335" y="13" font-family="Consolas, monospace" font-size="8" font-weight="bold">
+              <tspan fill="#15803D">PWR</tspan>
+              <tspan fill="#2563EB"> LVL</tspan>
+              <tspan fill="#C2410C"> PRS/10</tspan>
+              <tspan fill="#DC2626"> PCT/30</tspan>
+            </text>
+          </svg>
+        </div>
+
+        <div id="tab-soe" class="tab-body" style="display:none;"></div>
+        <div id="tab-eop" class="tab-body" style="display:none;font-size:11px;"></div>
+        <div id="tab-phys" class="tab-body" style="display:none;">
+          <div id="physGrid" class="phys-grid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 4. BOTTOM OPERATOR DESK (5 DISTINCT HARDWARE BAYS) -->
+  <section class="desk-grid" aria-label="Operator Control Desk">
+
+    <!-- BAY 1: RPS & REACTIVITY -->
+    <div class="bay bevel-out crimson-frame">
+      <div class="bay-title-row">
+        <span class="nameplate" style="background:#A61C2E;">Bay 1 · RPS &amp; Reactivity</span>
+        <span id="bay1Meta" class="ctrl-sub">RODS: 72%</span>
+      </div>
+
+      <!-- Hinged Clear Flip-Cover Guard + Red Mushroom SCRAM -->
+      <div class="scram-module">
+        <div>
+          <div class="ctrl-lbl" style="font-size:11px;">MANUAL SCRAM</div>
+          <div class="ctrl-sub" id="scramHint">CLICK COVER TO LIFT</div>
+        </div>
+        <div class="scram-well">
+          <button id="btnScram" class="mushroom-btn" title="Manual Reactor Scram">SCRAM</button>
+          <div id="scramCover" class="scram-cover" title="Flip up clear guard cover">GUARD</div>
+        </div>
+      </div>
+
+      <!-- Brass/Chrome Tumbler Key-Switch: RPS BYPASS -->
+      <div id="rpsBypassBox" class="ctrl-row">
+        <div>
+          <div class="ctrl-lbl">RPS BYPASS KEY</div>
+          <div id="rpsBypassTxt" class="ctrl-sub">NORMAL (AUTO TRIPS ON)</div>
+        </div>
+        <button id="btnRpsBypass" class="hw-btn" style="display:flex;align-items:center;gap:5px;padding:3px 6px;">
+          <svg id="keySvg" width="22" height="22" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" fill="#B58900" stroke="#1E293B" stroke-width="2"/>
+            <g id="keyBlade" transform="rotate(0 12 12)">
+              <rect x="10" y="4" width="4" height="16" fill="#1E293B"/>
+            </g>
+          </svg>
+          <span id="keyLbl">NORM</span>
+        </button>
+      </div>
+
+      <!-- 3-Position Spring-Return Rod Drive -->
+      <div class="ctrl-row">
+        <div>
+          <div class="ctrl-lbl">ROD DRIVE</div>
+          <div class="ctrl-sub" id="rodPosTxt">BANK: 72%</div>
+        </div>
+        <div style="display:flex;gap:3px;">
+          <button class="hw-btn" id="btnRodIn">IN</button>
+          <button class="hw-btn active-speed" id="btnRodHold">HOLD</button>
+          <button class="hw-btn" id="btnRodOut">OUT</button>
+        </div>
+      </div>
+
+      <!-- SLC Boron Injection -->
+      <div class="ctrl-row">
+        <div>
+          <div class="ctrl-lbl">SLC BORON INJECT</div>
+          <div class="ctrl-sub" id="boronTxt">BORON: 0 ppm</div>
+        </div>
+        <button class="hw-btn navy" id="btnSlc">STBY</button>
+      </div>
+    </div>
+
+    <!-- BAY 2: PRESSURE, STEAM & VESSEL -->
+    <div class="bay bevel-out navy-frame">
+      <div class="bay-title-row">
+        <span class="nameplate">Bay 2 · Pressure &amp; Vessel</span>
+        <span id="bay2Meta" class="ctrl-sub">MSIV: OPEN</span>
+      </div>
+
+      <!-- Feedwater Demand -->
+      <div class="ctrl-row" style="flex-direction:column;align-items:stretch;">
+        <div style="display:flex;justify-content:space-between;">
+          <span class="ctrl-lbl">FEEDWATER DEMAND</span>
+          <span id="fwSetTxt" class="ctrl-sub mono">100%</span>
+        </div>
+        <input id="fwSlider" type="range" min="0" max="120" step="5" value="100" style="width:100%;accent-color:#0369A1;">
+      </div>
+
+      <!-- MSIV Isolation -->
+      <div class="ctrl-row">
+        <div>
+          <div class="ctrl-lbl">MSIV ISOLATION</div>
+          <div class="ctrl-sub" id="msivTxt">STEAM LINE OPEN</div>
+        </div>
+        <button class="hw-btn green" id="btnMsiv">OPEN</button>
+      </div>
+
+      <!-- Recirculation Pumps -->
+      <div class="ctrl-row">
+        <div>
+          <div class="ctrl-lbl">RECIRC PUMPS</div>
+          <div class="ctrl-sub" id="recircTxt">CORE FLOW: 100%</div>
+        </div>
+        <div style="display:flex;gap:2px;">
+          <button class="hw-btn" id="btnRecTrip">TRIP</button>
+          <button class="hw-btn" id="btnRecLow">LOW</button>
+          <button class="hw-btn active-speed" id="btnRecHigh">HI</button>
+        </div>
+      </div>
+
+      <!-- ADS / SRV Blowdown & Turbine Trip -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+        <button class="hw-btn amber" id="btnSrv">SRV: AUTO</button>
+        <button class="hw-btn" id="btnTurb">TURB: RUN</button>
+      </div>
+    </div>
+
+    <!-- BAY 3: ECCS & EMERGENCY INJECTION -->
+    <div class="bay bevel-out green-frame">
+      <div class="bay-title-row">
+        <span class="nameplate" style="background:#15803D;">Bay 3 · ECCS Injection</span>
+        <span class="ctrl-sub">SPLIT-LENS</span>
+      </div>
+      <div class="eccs-grid">
+        <button class="lens-btn" id="btnHpci">
+          <div class="lens-top" id="lTopHpci">HPCI</div>
+          <div class="lens-bot pwr-ok" id="lBotHpci">DC OK</div>
+        </button>
+        <button class="lens-btn" id="btnRcic">
+          <div class="lens-top" id="lTopRcic">RCIC</div>
+          <div class="lens-bot pwr-ok" id="lBotRcic">DC OK</div>
+        </button>
+        <button class="lens-btn" id="btnCsa">
+          <div class="lens-top" id="lTopCsa">CORE SPRAY A</div>
+          <div class="lens-bot pwr-ok" id="lBotCsa">1E-A OK</div>
+        </button>
+        <button class="lens-btn" id="btnLpcia">
+          <div class="lens-top" id="lTopLpcia">LPCI / RHR A</div>
+          <div class="lens-bot pwr-ok" id="lBotLpcia">1E-A OK</div>
+        </button>
+        <button class="lens-btn" id="btnLpcib">
+          <div class="lens-top" id="lTopLpcib">LPCI / RHR B</div>
+          <div class="lens-bot pwr-ok" id="lBotLpcib">1E-B OK</div>
+        </button>
+        <button class="lens-btn" id="btnVent">
+          <div class="lens-top" id="lTopVent">WETWELL VENT</div>
+          <div class="lens-bot pwr-ok" id="lBotVent">READY</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- BAY 4: ELECTRICAL & EMERGENCY BUSES -->
+    <div class="bay bevel-out amber-frame">
+      <div class="bay-title-row">
+        <span class="nameplate" style="background:#92400E;">Bay 4 · Electrical &amp; EDG</span>
+        <span id="bay4Meta" class="ctrl-sub">4.16kV / DC</span>
+      </div>
+      <div class="breaker-grid">
+        <div class="breaker-card">
+          <div class="ctrl-lbl">500kV GRID</div>
+          <div id="flgGrid" class="flag-ind flag-closed">CLOSED</div>
+          <button class="hw-btn" id="btnGrid" style="width:100%;padding:2px;">TOGGLE</button>
+        </div>
+        <div class="breaker-card">
+          <div class="ctrl-lbl">BUS TIE A↔B</div>
+          <div id="flgTie" class="flag-ind flag-open">OPEN</div>
+          <button class="hw-btn" id="btnTie" style="width:100%;padding:2px;">TOGGLE</button>
+        </div>
+        <div class="breaker-card">
+          <div class="ctrl-lbl">EDG-A (DIV I)</div>
+          <div id="flgEdga" class="flag-ind flag-open">STBY</div>
+          <button class="hw-btn" id="btnEdga" style="width:100%;padding:2px;">START/STOP</button>
+        </div>
+        <div class="breaker-card">
+          <div class="ctrl-lbl">EDG-B (DIV II)</div>
+          <div id="flgEdgb" class="flag-ind flag-open">STBY</div>
+          <button class="hw-btn" id="btnEdgb" style="width:100%;padding:2px;">START/STOP</button>
+        </div>
+      </div>
+      <div class="ctrl-row">
+        <span class="ctrl-lbl">DC BATT SHED</span>
+        <button class="hw-btn" id="btnDcShed" style="padding:2px 6px;">NORMAL</button>
+      </div>
+    </div>
+
+    <!-- BAY 5: FAULT INJECTOR (DBA & BDBA) -->
+    <div class="bay bevel-out fault-frame">
+      <div class="bay-title-row">
+        <span class="nameplate" style="background:#7F1D1D;">Bay 5 · Fault Injector</span>
+        <button class="hw-btn green" id="btnRepair" style="padding:2px 6px;font-size:9px;">REPAIR/CLR</button>
+      </div>
+      <div class="fault-sec-lbl">Design-Basis (DBA)</div>
+      <div class="fault-grid">
+        <button class="hw-btn amber" data-fault="adverseRod">ADVERSE ROD</button>
+        <button class="hw-btn amber" data-fault="fuelLeak">FUEL LEAK</button>
+        <button class="hw-btn amber" data-fault="obe">SEISMIC OBE</button>
+        <button class="hw-btn amber" data-fault="loop">LOOP GRID</button>
+        <button class="hw-btn amber" data-fault="bus1ea">BUS 1E-A FLT</button>
+        <button class="hw-btn amber" data-fault="lossFw">LOSS OF FW</button>
+      </div>
+      <div class="fault-sec-lbl bdba">Beyond Design-Basis (BDBA)</div>
+      <div class="fault-grid">
+        <button class="hw-btn crimson" data-fault="sse">QUAKE SSE</button>
+        <button class="hw-btn crimson" data-fault="sbo">BLACKOUT SBO</button>
+        <button class="hw-btn crimson" data-fault="atws" style="grid-column:span 2;">ATWS (NO SCRAM)</button>
+      </div>
+    </div>
+
+  </section>
+
+  <footer class="footer-bar">
+    <span>LIBERTY POINT UNIT 1 SCADA SIMULATOR — ZERO-GRADIENT FLAT INDUSTRIAL EDITION</span>
+    <span>KEYS: [SPACE] ACK · [S] SILENCE · [L] LAMP TEST</span>
+  </footer>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  /* ---------- 1. BUILD 50 STARS FOR INLINE US FLAG ---------- */
+  (function buildStars() {
+    const g = document.getElementById('flagStars');
+    if (!g) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const r = 2.6, ri = 1.0;
+    function starPath(cx, cy) {
+      let d = '';
+      for (let i = 0; i < 10; i++) {
+        const ang = (i * 36 - 90) * Math.PI / 180;
+        const rad = (i % 2 === 0) ? r : ri;
+        const x = (cx + rad * Math.cos(ang)).toFixed(2);
+        const y = (cy + rad * Math.sin(ang)).toFixed(2);
+        d += (i === 0 ? 'M' : 'L') + x + ',' + y;
+      }
+      return d + 'Z';
+    }
+    const dx = 12.6, dy = 5.4;
+    for (let row = 0; row < 9; row++) {
+      const count = (row % 2 === 0) ? 6 : 5;
+      const startX = (row % 2 === 0) ? 6.3 : 12.6;
+      const cy = 5.3 + row * dy;
+      for (let col = 0; col < count; col++) {
+        const p = document.createElementNS(ns, 'path');
+        p.setAttribute('d', starPath(startX + col * dx, cy));
+        g.appendChild(p);
+      }
+    }
+  })();
+
+  /* ---------- 2. WEB AUDIO API SYNTHESIZER ---------- */
+  let audioCtx = null;
+  let audioEnabled = false;
+  let alarmSilenced = false;
+  let hornTimer = 0;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+  function playTone(freq, dur, type = 'square', vol = 0.04) {
+    if (!audioEnabled || !audioCtx) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = vol;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+  function sfxClick() { playTone(520, 0.04, 'square', 0.03); }
+  function sfxBreaker() { playTone(160, 0.09, 'sawtooth', 0.06); }
+  function sfxQuake() { playTone(65, 0.45, 'sawtooth', 0.08); }
+
+  /* ---------- 3. ANNUNCIATOR DEFINITIONS (18 TILES) ---------- */
+  const ANNUN_DEFS = [
+    { id: 'lvlTaf',    label: 'LVL BELOW TAF',   sev: 'crit' },
+    { id: 'lvlL3',     label: 'RPV LVL LOW L3',  sev: 'warn' },
+    { id: 'scram',     label: 'REACTOR SCRAM',   sev: 'crit' },
+    { id: 'rpsByp',    label: 'RPS BYPASS',      sev: 'warn' },
+    { id: 'hiPct',     label: 'HI PCT >1200°F',  sev: 'crit' },
+    { id: 'cladDmg',   label: 'CLAD DMG >2200',  sev: 'crit' },
+    { id: 'hiFlux',    label: 'HI FLUX >105%',   sev: 'warn' },
+    { id: 'advRods',   label: 'ADVERSE RODS',    sev: 'warn' },
+    { id: 'fuelLeak',  label: 'FUEL CHAN LEAK',  sev: 'crit' },
+    { id: 'dwHi',      label: 'DRYWELL HI PRS',  sev: 'crit' },
+    { id: 'mslRad',    label: 'MSL HI RAD',      sev: 'warn' },
+    { id: 'seismic',   label: 'SEISMIC TRIGGER', sev: 'crit' },
+    { id: 'loop',      label: 'LOOP NO OFFSITE', sev: 'crit' },
+    { id: 'busADead',  label: 'BUS 1E-A DEAD',   sev: 'crit' },
+    { id: 'busBDead',  label: 'BUS 1E-B DEAD',   sev: 'crit' },
+    { id: 'edgRun',    label: 'EDG RUNNING',     sev: 'stat' },
+    { id: 'sbo',       label: 'STATION BLACKOUT',sev: 'crit' },
+    { id: 'torusHi',   label: 'TORUS HI TEMP',   sev: 'warn' }
+  ];
+
+  const annunGrid = document.getElementById('annunGrid');
+  ANNUN_DEFS.forEach(d => {
+    const el = document.createElement('div');
+    el.id = 'tile-' + d.id;
+    el.className = 'annun-tile';
+    el.textContent = d.label;
+    annunGrid.appendChild(el);
+  });
+
+  /* ---------- 4. PLANT STATE ---------- */
+  let state = {};
+  let soeLog = [];
+  let chartHistory = [];
+  let simSpeed = 1;
+  let lampTest = false;
+  let flashPhase = false;
+  let scramCoverOpen = false;
+  let quakeTimer = 0;
+  let quakeMode = '';
+
+  function initState() {
+    state = {
+      time: 0,
+      powerPct: 100.0,
+      rods: 72.0,
+      rodCmd: 0, // -1 IN, 0 HOLD, 1 OUT
+      stuckRods: false,
+      scrammed: false,
+      rpsBypass: false,
+      boronPpm: 0,
+      slcOn: false,
+      pressure: 1005.0,
+      level: 36.0, // inches rel to TAF (0.0")
+      pct: 595.0,
+      dwPress: 0.8,
+      torusTemp: 82.0,
+      offsiteRad: 0.02,
+      dwRad: 0.8,
+      fwDemand: 100,
+      fwLost: false,
+      msivOpen: true,
+      recirc: 2, // 0 trip, 1 low, 2 high
+      srvOpen: false,
+      turbRun: true,
+      hpciOn: false,
+      rcicOn: false,
+      csaOn: false,
+      lpciaOn: false,
+      lpcibOn: false,
+      ventOn: false,
+      // Electrical
+      gridLive: true,
+      gridBreaker: true,
+      edgaAvail: true,
+      edgbAvail: true,
+      edgaRun: false,
+      edgbRun: false,
+      bus1eaFault: false,
+      busTie: false,
+      dcBatt: 100.0,
+      dcShed: false,
+      bus1eaLive: true,
+      bus1ebLive: true,
+      nvLive: true,
+      // Fault flags
+      advRodFault: false,
+      fuelLeak: false,
+      seismicLevel: 0,
+      atwsActive: false,
+      coreDamage: false
+    };
+    soeLog = [];
+    chartHistory = [];
+    scramCoverOpen = false;
+    quakeTimer = 0;
+    quakeMode = '';
+    alarmSilenced = false;
+    ANNUN_DEFS.forEach(d => {
+      state['al_' + d.id] = false;
+      state['ack_' + d.id] = false;
+    });
+    logSOE('INFO', 'Liberty Point Unit 1 initialized at 100% full power (Mode 1).');
+    document.getElementById('scramCover').classList.remove('open');
+    document.getElementById('btnScram').classList.remove('latched');
+    document.getElementById('fwSlider').value = 100;
+    syncControlsUI();
+  }
+
+  function fmtClock(sec) {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = Math.floor(sec % 60);
+    return 'T+' + String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  }
+
+  function logSOE(level, msg) {
+    soeLog.unshift({ t: fmtClock(state.time), lvl: level, msg });
+    if (soeLog.length > 60) soeLog.pop();
+    renderSOE();
+  }
+
+  function setAlarm(id, active) {
+    const prev = state['al_' + id];
+    state['al_' + id] = active;
+    if (active && !prev) {
+      state['ack_' + id] = false;
+      alarmSilenced = false;
+      const def = ANNUN_DEFS.find(d => d.id === id);
+      logSOE(def.sev === 'crit' ? 'CRIT' : 'WARN', 'ANNUNCIATOR: ' + def.label);
+    } else if (!active && prev) {
+      state['ack_' + id] = true;
+    }
+  }
+
+  function triggerScram(reason) {
+    if (state.scrammed) return;
+    if (state.atwsActive) {
+      logSOE('CRIT', 'SCRAM SIGNAL (' + reason + ') — RODS STUCK (ATWS)!');
+      return;
+    }
+    state.scrammed = true;
+    state.rods = 0;
+    state.rodCmd = 0;
+    state.turbRun = false;
+    state.advRodFault = false;
+    document.getElementById('btnScram').classList.add('latched');
+    sfxBreaker();
+    logSOE('CRIT', 'REACTOR SCRAM INITIATED: ' + reason);
+  }
+
+  /* ---------- 5. PHYSICS TICK (100ms) ---------- */
+  function stepPhysics(dt) {
+    if (simSpeed === 0) return;
+    const sdt = dt * simSpeed;
+    state.time += sdt;
+
+    // Quake visual decay
+    if (quakeTimer > 0) {
+      quakeTimer = Math.max(0, quakeTimer - dt);
+      if (quakeTimer === 0) {
+        quakeMode = '';
+        document.getElementById('app').classList.remove('shake-obe', 'shake-sse');
+      }
+    }
+
+    // 1. Electrical Bus Resolution
+    state.nvLive = state.gridLive && state.gridBreaker;
+    const srcA = (state.nvLive && !state.bus1eaFault) || (state.edgaRun && state.edgaAvail);
+    const srcB = state.nvLive || (state.edgbRun && state.edgbAvail);
+    state.bus1eaLive = srcA || (state.busTie && srcB && !state.bus1eaFault);
+    state.bus1ebLive = srcB || (state.busTie && srcA);
+
+    // 125V DC Battery
+    if (state.bus1eaLive || state.bus1ebLive) {
+      state.dcBatt = Math.min(100, state.dcBatt + 0.4 * sdt);
+    } else {
+      const drain = state.dcShed ? 0.18 : 0.45;
+      state.dcBatt = Math.max(0, state.dcBatt - drain * sdt);
+    }
+    const dcOk = state.dcBatt > 0.5;
+
+    // Trip dependent ECCS loads if bus dies
+    if (!state.bus1eaLive) { state.csaOn = false; state.lpciaOn = false; }
+    if (!state.bus1ebLive) { state.lpcibOn = false; }
+    if (!dcOk) { state.hpciOn = false; state.rcicOn = false; }
+
+    // 2. Rod Motion & Adverse Rod Fault
+    if (!state.scrammed && !state.stuckRods) {
+      if (state.rodCmd !== 0) {
+        state.rods = Math.max(0, Math.min(100, state.rods + state.rodCmd * 6 * sdt));
+      }
+      if (state.advRodFault) {
+        state.rods = Math.min(100, state.rods + 10 * sdt);
+      }
+    }
+    if (state.slcOn && dcOk) {
+      state.boronPpm = Math.min(1200, state.boronPpm + 18 * sdt);
+    }
+
+    // 3. Reactor Thermal Power %
+    const coreFlowFactor = state.nvLive ? (state.recirc === 2 ? 1.0 : state.recirc === 1 ? 0.68 : 0.48) : 0.42;
+    let targetPwr = 0;
+    if (state.scrammed) {
+      targetPwr = Math.max(1.8, 5.5 - state.time * 0.002); // decay heat
+    } else {
+      const rodGain = state.rods / 72.0;
+      const boronPenalty = state.boronPpm / 750.0;
+      const advSpike = state.advRodFault ? 0.42 : 0;
+      targetPwr = Math.max(0, (rodGain * 100 * (0.72 + 0.28 * coreFlowFactor) + advSpike * 100) * Math.max(0, 1 - boronPenalty));
+      if (state.boronPpm > 800) targetPwr = Math.max(1.8, targetPwr * 0.15);
+    }
+    const pwrRate = state.scrammed ? 3.5 : 0.9;
+    state.powerPct += (targetPwr - state.powerPct) * Math.min(1, pwrRate * sdt);
+    state.powerPct = Math.max(0, Math.min(180, state.powerPct));
+
+    // 4. Auto Scram Trips (INHIBITED when RPS BYPASS is active!)
+    if (!state.rpsBypass && !state.scrammed) {
+      if (state.powerPct > 115) triggerScram('HI FLUX >115%');
+      else if (state.level < 12.5) triggerScram('RPV LEVEL LOW L3');
+      else if (state.dwPress > 2.5) triggerScram('DRYWELL HI PRESS');
+      else if (state.seismicLevel >= 0.25) triggerScram('SEISMIC >0.25g');
+    }
+
+    // 5. Vessel Pressure (psig)
+    const steamGen = state.powerPct * 1.1;
+    const steamOut = (state.msivOpen && state.turbRun ? 105 : (state.msivOpen ? 55 : 0)) + (state.srvOpen ? 160 : 0);
+    state.pressure += (steamGen - steamOut) * 0.09 * sdt;
+    if (state.pressure > 1090 && !state.srvOpen) {
+      state.pressure -= 22 * sdt;
+      state.torusTemp = Math.min(260, state.torusTemp + 0.35 * sdt);
+    }
+    state.pressure = Math.max(20, Math.min(1250, state.pressure));
+
+    // 6. RPV Water Level (inches relative to TAF = 0.0")
+    const boilOff = (state.powerPct * 0.085) + (state.srvOpen ? 2.4 : 0) + (state.fuelLeak ? 3.8 : 0);
+    let refill = 0;
+    if (state.nvLive && !state.fwLost) refill += (state.fwDemand / 100) * 8.6;
+    if (state.hpciOn && dcOk && state.pressure > 150) refill += 5.5;
+    if (state.rcicOn && dcOk && state.pressure > 150) refill += 2.6;
+    if (state.csaOn && state.bus1eaLive && state.pressure < 350) refill += 4.2;
+    if (state.lpciaOn && state.bus1eaLive && state.pressure < 350) refill += 4.8;
+    if (state.lpcibOn && state.bus1ebLive && state.pressure < 350) refill += 4.8;
+
+    state.level = Math.max(-144, Math.min(60, state.level + (refill - boilOff) * sdt));
+
+    // 7. Peak Cladding Temperature (PCT °F)
+    let pctTarget = 550 + state.powerPct * 0.45;
+    if (state.level < 0) {
+      const uncover = Math.min(1, Math.abs(state.level) / 60);
+      pctTarget = 800 + uncover * 2000 + state.powerPct * 6;
+    }
+    const pctRate = state.level < 0 ? 0.065 : 0.14;
+    state.pct += (pctTarget - state.pct) * Math.min(1, pctRate * sdt);
+    state.pct = Math.max(200, Math.min(3200, state.pct));
+    if (state.pct > 2200) state.coreDamage = true;
+
+    // 8. Containment Drywell Pressure, Torus Temp & Radiation
+    if (state.fuelLeak) {
+      state.dwPress = Math.min(62, state.dwPress + 0.55 * sdt);
+      state.dwRad = Math.min(500, state.dwRad + 4.5 * sdt);
+      state.torusTemp = Math.min(250, state.torusTemp + 0.15 * sdt);
+    }
+    if (state.srvOpen) {
+      state.torusTemp = Math.min(250, state.torusTemp + 0.25 * sdt);
+    }
+    if (state.lpciaOn && state.bus1eaLive) {
+      state.torusTemp = Math.max(82, state.torusTemp - 0.35 * sdt);
+    }
+    if (state.ventOn) {
+      state.dwPress = Math.max(0.8, state.dwPress - 1.2 * sdt);
+      state.offsiteRad = Math.min(150, state.offsiteRad + 0.8 * sdt);
+    } else if (!state.fuelLeak) {
+      state.dwPress = Math.max(0.8, state.dwPress - 0.08 * sdt);
+    }
+
+    // 9. Update Annunciators
+    setAlarm('lvlTaf', state.level < 0);
+    setAlarm('lvlL3', state.level < 12.5);
+    setAlarm('scram', state.scrammed);
+    setAlarm('rpsByp', state.rpsBypass);
+    setAlarm('hiPct', state.pct > 1200);
+    setAlarm('cladDmg', state.pct > 2200);
+    setAlarm('hiFlux', state.powerPct > 105);
+    setAlarm('advRods', state.advRodFault);
+    setAlarm('fuelLeak', state.fuelLeak);
+    setAlarm('dwHi', state.dwPress > 2.5);
+    setAlarm('mslRad', state.fuelLeak || state.coreDamage);
+    setAlarm('seismic', state.seismicLevel > 0.05);
+    setAlarm('loop', !state.gridLive || !state.gridBreaker);
+    setAlarm('busADead', !state.bus1eaLive);
+    setAlarm('busBDead', !state.bus1ebLive);
+    setAlarm('edgRun', state.edgaRun || state.edgbRun);
+    setAlarm('sbo', !state.bus1eaLive && !state.bus1ebLive && !state.gridLive);
+    setAlarm('torusHi', state.torusTemp > 110);
+
+    // 10. Push Strip Chart History every 0.8s sim time
+    if (chartHistory.length === 0 || state.time - chartHistory[chartHistory.length - 1].t >= 0.8) {
+      chartHistory.push({
+        t: state.time,
+        pwr: state.powerPct,
+        lvl: state.level,
+        press: state.pressure / 10,
+        pct: state.pct / 30
+      });
+      if (chartHistory.length > 90) chartHistory.shift();
+    }
+  }
+
+  /* ---------- 6. RENDER LOOP ---------- */
+  function renderUI() {
+    // Clock & MW
+    document.getElementById('valClock').textContent = fmtClock(state.time);
+    const mwt = Math.round(state.powerPct * 32.93);
+    const mwe = (state.msivOpen && state.turbRun && !state.scrammed) ? Math.round(state.powerPct * 11.0) : 0;
+    document.getElementById('valMW').textContent = mwt + '/' + mwe;
+
+    // Mode Badge
+    const modeBox = document.getElementById('modeBox');
+    const modeVal = document.getElementById('valMode');
+    modeBox.className = 'tele-box tele-mode';
+    if (state.coreDamage) { modeVal.textContent = 'CORE DAMAGE'; modeBox.classList.add('crit'); }
+    else if (!state.bus1eaLive && !state.bus1ebLive) { modeVal.textContent = 'SBO EMERGENCY'; modeBox.classList.add('crit'); }
+    else if (state.scrammed) { modeVal.textContent = 'SCRAMMED'; modeBox.classList.add('warn'); }
+    else if (state.powerPct < 10) { modeVal.textContent = 'MODE 3: HOT SD'; modeBox.classList.add('warn'); }
+    else if (state.powerPct < 80) { modeVal.textContent = 'MODE 2: STARTUP'; }
+    else { modeVal.textContent = 'MODE 1: POWER'; }
+
+    // Annunciators & alarm counters
+    let critCount = 0, warnCount = 0, unackCrit = false, unackWarn = false;
+    ANNUN_DEFS.forEach(d => {
+      const tile = document.getElementById('tile-' + d.id);
+      const on = state['al_' + d.id];
+      const ack = state['ack_' + d.id];
+      tile.className = 'annun-tile';
+      if (lampTest) {
+        tile.classList.add(d.sev);
+      } else if (on) {
+        tile.classList.add(d.sev);
+        if (!ack && !flashPhase) tile.classList.add('flash-off');
+        if (d.sev === 'crit') { critCount++; if (!ack) unackCrit = true; }
+        if (d.sev === 'warn') { warnCount++; if (!ack) unackWarn = true; }
+      }
+    });
+    const pC = document.getElementById('pillCrit');
+    const pW = document.getElementById('pillWarn');
+    pC.textContent = 'CRIT: ' + critCount;
+    pC.className = 'alarm-pill ' + (critCount > 0 ? 'crit-on' : 'off');
+    pW.textContent = 'WARN: ' + warnCount;
+    pW.className = 'alarm-pill ' + (warnCount > 0 ? 'warn-on' : 'off');
+
+    // Klaxon audio pulse
+    if (audioEnabled && !alarmSilenced) {
+      hornTimer++;
+      if (unackCrit && hornTimer % 6 === 0) {
+        playTone(880, 0.14, 'square', 0.05);
+        setTimeout(() => playTone(620, 0.14, 'square', 0.05), 140);
+      } else if (unackWarn && hornTimer % 10 === 0) {
+        playTone(720, 0.09, 'triangle', 0.04);
+      }
+    }
+
+    // Vessel Mimic
+    document.getElementById('vesselMeta').textContent =
+      `RPV: ${Math.round(state.pressure)} PSIG | LVL: ${state.level >= 0 ? '+' : ''}${state.level.toFixed(1)} in | PCT: ${Math.round(state.pct)}°F`;
+
+    // Waterline mapping: +60 -> y=96, +36 -> y=114, 0 (TAF) -> y=142, -144 -> y=224
+    let wy = 142;
+    if (state.level >= 0) wy = 142 - (state.level / 60) * 44;
+    else wy = 142 + (Math.abs(state.level) / 144) * 82;
+    const wr = document.getElementById('waterRect');
+    wr.setAttribute('y', wy.toFixed(1));
+    wr.setAttribute('height', Math.max(4, 244 - wy).toFixed(1));
+
+    // Fuel rod colors by PCT
+    const rodColor = state.pct > 1800 ? '#DC2626' : state.pct > 1000 ? '#D97706' : '#475569';
+    document.querySelectorAll('.fuel-rod').forEach(r => r.setAttribute('fill', rodColor));
+
+    // Control rod positions
+    const rodTopY = 216 - (1 - state.rods / 100) * 72;
+    document.querySelectorAll('.ctrl-rod').forEach(r => {
+      r.setAttribute('y', rodTopY.toFixed(1));
+      r.setAttribute('height', (242 - rodTopY).toFixed(1));
+      r.setAttribute('fill', state.stuckRods ? '#DC2626' : '#0F172A');
+    });
+
+    // Drywell steam & leak spray
+    document.getElementById('dwPressTag').textContent = state.dwPress.toFixed(1) + ' psig';
+    document.getElementById('drywellSteam').setAttribute('fill-opacity', Math.min(0.65, 0.1 + state.dwPress / 40).toFixed(2));
+    document.getElementById('leakSpray').setAttribute('visibility', state.fuelLeak ? 'visible' : 'hidden');
+    document.getElementById('torusTag').textContent = `SUPPRESSION POOL (TORUS) — ${Math.round(state.torusTemp)}°F`;
+    document.getElementById('torusWater').setAttribute('fill', state.torusTemp > 140 ? '#DC2626' : state.torusTemp > 110 ? '#D97706' : '#2563EB');
+
+    // Pipe animations
+    function setPipe(id, active, color) {
+      const p = document.getElementById(id);
+      p.setAttribute('stroke', active ? color : '#94A3B8');
+      if (active) p.classList.add('flow-anim'); else p.classList.remove('flow-anim');
+    }
+    setPipe('pipeSteam', state.msivOpen && state.powerPct > 5, '#C2410C');
+    setPipe('pipeFw', state.nvLive && !state.fwLost && state.fwDemand > 0, '#0369A1');
+    setPipe('pipeRecirc', state.nvLive && state.recirc > 0, '#0F766E');
+    setPipe('pipeHpci', state.hpciOn && state.pressure > 150, '#15803D');
+    setPipe('pipeRcic', state.rcicOn && state.pressure > 150, '#15803D');
+    setPipe('pipeCsa', state.csaOn && state.bus1eaLive, '#15803D');
+    setPipe('pipeLpcia', state.lpciaOn && state.bus1eaLive, '#15803D');
+    setPipe('pipeLpcib', state.lpcibOn && state.bus1ebLive, '#15803D');
+    setPipe('pipeVent', state.ventOn, '#D97706');
+    document.getElementById('msivSvgTxt').setAttribute('fill', state.msivOpen ? '#86EFAC' : '#FCA5A5');
+    document.getElementById('fwFlowTxt').textContent = 'FW ' + (state.nvLive && !state.fwLost ? state.fwDemand + '%' : 'OFF');
+    document.getElementById('srvSvgTxt').textContent = 'SRV: ' + (state.srvOpen ? 'OPEN' : 'AUTO');
+
+    // Edgewise Bars
+    const setBar = (id, numId, pct, text, color) => {
+      const el = document.getElementById(id);
+      el.style.height = Math.max(2, Math.min(100, pct)) + '%';
+      el.style.backgroundColor = color;
+      document.getElementById(numId).textContent = text;
+    };
+    setBar('barPwr', 'numPwr', state.powerPct / 1.4, state.powerPct.toFixed(1) + '%', state.powerPct > 105 ? '#DC2626' : '#15803D');
+    setBar('barLvl', 'numLvl', (state.level + 144) / 2.04, (state.level >= 0 ? '+' : '') + state.level.toFixed(1) + '"', state.level < 0 ? '#DC2626' : state.level < 12.5 ? '#D97706' : '#2563EB');
+    setBar('barPress', 'numPress', state.pressure / 13, Math.round(state.pressure), state.pressure > 1100 ? '#DC2626' : '#C2410C');
+    setBar('barPct', 'numPct', state.pct / 25, Math.round(state.pct) + '°F', state.pct > 1200 ? '#DC2626' : state.pct > 900 ? '#D97706' : '#475569');
+    setBar('barDw', 'numDw', state.dwPress * 4, state.dwPress.toFixed(1), state.dwPress > 2.5 ? '#DC2626' : '#0F766E');
+    setBar('barTorus', 'numTorus', (state.torusTemp - 60) / 1.5, Math.round(state.torusTemp) + '°F', state.torusTemp > 110 ? '#DC2626' : '#0369A1');
+
+    // Electrical One-Line Mimic
+    document.getElementById('elecMeta').textContent =
+      `500kV: ${state.nvLive ? 'LIVE' : 'DEAD'} | DC: ${Math.round(state.dcBatt)}% | 1E-A: ${state.bus1eaLive ? 'LIVE' : 'DEAD'} | 1E-B: ${state.bus1ebLive ? 'LIVE' : 'DEAD'}`;
+    document.getElementById('elGridBox').setAttribute('fill', state.nvLive ? '#1E293B' : '#94A3B8');
+    document.getElementById('elGridTxt').textContent = '500 kV SWITCHYARD: ' + (state.nvLive ? 'LIVE' : 'DEAD');
+    document.getElementById('elNvBox').setAttribute('fill', state.nvLive ? '#0369A1' : '#94A3B8');
+    document.getElementById('el1EABox').setAttribute('fill', state.bus1eaLive ? '#15803D' : '#DC2626');
+    document.getElementById('el1EATxt').textContent = 'BUS 1E-A (DIV I): ' + (state.bus1eaLive ? 'LIVE' : (state.bus1eaFault ? 'FAULT' : 'NO PWR'));
+    document.getElementById('el1EBBox').setAttribute('fill', state.bus1ebLive ? '#15803D' : '#DC2626');
+    document.getElementById('el1EBTxt').textContent = 'BUS 1E-B (DIV II): ' + (state.bus1ebLive ? 'LIVE' : 'NO PWR');
+    document.getElementById('elEdgaTxt').textContent = !state.edgaAvail ? 'FAILED' : state.edgaRun ? 'RUNNING' : 'STANDBY';
+    document.getElementById('elEdgbTxt').textContent = !state.edgbAvail ? 'FAILED' : state.edgbRun ? 'RUNNING' : 'STANDBY';
+    document.getElementById('lnEdga').setAttribute('stroke', state.edgaRun && state.edgaAvail ? '#15803D' : '#94A3B8');
+    document.getElementById('lnEdgb').setAttribute('stroke', state.edgbRun && state.edgbAvail ? '#15803D' : '#94A3B8');
+    document.getElementById('elTieBtn').setAttribute('fill', state.busTie ? '#E59800' : '#334155');
+    document.getElementById('elTieTxt').textContent = 'TIE: ' + (state.busTie ? 'CLOSED' : 'OPEN');
+    document.getElementById('elLoadATxt').textContent = state.bus1eaLive ? 'AVAILABLE' : 'NO PWR';
+    document.getElementById('elLoadATxt').setAttribute('fill', state.bus1eaLive ? '#15803D' : '#DC2626');
+    document.getElementById('elLoadBTxt').textContent = state.bus1ebLive ? 'AVAILABLE' : 'NO PWR';
+    document.getElementById('elLoadBTxt').setAttribute('fill', state.bus1ebLive ? '#15803D' : '#DC2626');
+    document.getElementById('elDcTxt').textContent = Math.round(state.dcBatt) + '% ' + ((state.bus1eaLive || state.bus1ebLive) ? '(FLOAT)' : '(DISCH)');
+
+    // Strip Chart
+    renderChart();
+    renderPhysicsTab();
+    renderEOP();
+    syncControlsUI();
+  }
+
+  function renderChart() {
+    if (chartHistory.length < 2) return;
+    const w = 540;
+    const mapPts = (fn) => chartHistory.map((p, i) => {
+      const x = (i / (chartHistory.length - 1)) * w;
+      const y = Math.max(2, Math.min(138, fn(p)));
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+    document.getElementById('penPwr').setAttribute('points', mapPts(p => 136 - p.pwr * 0.9));
+    document.getElementById('penLvl').setAttribute('points', mapPts(p => 84 - p.lvl * 0.8));
+    document.getElementById('penPress').setAttribute('points', mapPts(p => 136 - p.press * 0.9));
+    document.getElementById('penPct').setAttribute('points', mapPts(p => 136 - p.pct * 1.1));
+  }
+
+  function renderSOE() {
+    const el = document.getElementById('tab-soe');
+    el.innerHTML = soeLog.map(r =>
+      `<div class="soe-row"><span style="color:#64748B;">${r.t}</span><span class="badge ${r.lvl}">${r.lvl}</span><span>${r.msg}</span></div>`
+    ).join('');
+  }
+
+  function renderEOP() {
+    const items = [];
+    if (state.level < 0) items.push('CRIT — EOP-1 (LEVEL < TAF): Initiate ADS/SRV Blowdown (<350 psig), inject HPCI/RCIC + Core Spray A + LPCI A/B immediately!');
+    if (state.rpsBypass) items.push('WARN — TECH SPEC 3.3.1.1: RPS BYPASS ENGAGED! Restore key switch to NORMAL immediately to re-enable auto scram.');
+    if (!state.bus1eaLive) items.push('CRIT — BUS 1E-A DEAD: Start EDG-A or close BUS TIE A↔B (clear fault if locked out) to restore Core Spray A & LPCI A.');
+    if (!state.gridLive && !state.edgaRun && !state.edgbRun) items.push('CRIT — SBO: Shed non-essential DC loads, run RCIC/HPCI to maintain vessel level until EDGs/Grid restored.');
+    if (state.fuelLeak) items.push('CRIT — FUEL CHAN LEAK: Monitor Drywell pressure & Torus temp. Use LPCI-A for torus cooling; use Wetwell Vent if DW > 35 psig.');
+    if (state.atwsActive) items.push('CRIT — ATWS: Inject SLC Boron immediately and manage RPV pressure with SRVs!');
+    if (items.length === 0) items.push('OK — Plant steady in Mode 1. Monitor RPV Level, MWt, and Bus 1E status. All Tech Specs MET.');
+    document.getElementById('tab-eop').innerHTML = items.map(t => `<div style="padding:3px 4px;border-bottom:1px solid #CBD5E1;font-weight:700;">${t}</div>`).join('');
+  }
+
+  function renderPhysicsTab() {
+    const cells = [
+      ['Core Power', state.powerPct.toFixed(1) + ' %'],
+      ['Rod Bank', Math.round(state.rods) + ' %' + (state.stuckRods ? ' (STUCK)' : '')],
+      ['Boron Conc', Math.round(state.boronPpm) + ' ppm'],
+      ['RPV Pressure', Math.round(state.pressure) + ' psig'],
+      ['Level vs TAF', (state.level >= 0 ? '+' : '') + state.level.toFixed(1) + ' in'],
+      ['Peak Clad T', Math.round(state.pct) + ' °F'],
+      ['Drywell Rad', state.dwRad.toFixed(1) + ' R/hr'],
+      ['Offsite Dose', state.offsiteRad.toFixed(2) + ' mR/hr'],
+      ['125V DC Batt', Math.round(state.dcBatt) + ' %']
+    ];
+    document.getElementById('physGrid').innerHTML = cells.map(c =>
+      `<div class="phys-cell"><div class="phys-k">${c[0]}</div><div class="phys-v">${c[1]}</div></div>`
+    ).join('');
+  }
+
+  function syncControlsUI() {
+    document.getElementById('bay1Meta').textContent = 'RODS: ' + Math.round(state.rods) + '%';
+    document.getElementById('rodPosTxt').textContent = 'BANK: ' + Math.round(state.rods) + '%';
+    document.getElementById('boronTxt').textContent = 'BORON: ' + Math.round(state.boronPpm) + ' ppm';
+    document.getElementById('btnSlc').textContent = state.slcOn ? 'INJECTING' : 'STBY';
+    document.getElementById('btnSlc').className = 'hw-btn ' + (state.slcOn ? 'amber' : 'navy');
+
+    // RPS Bypass Key
+    document.getElementById('keyBlade').setAttribute('transform', state.rpsBypass ? 'rotate(90 12 12)' : 'rotate(0 12 12)');
+    document.getElementById('keyLbl').textContent = state.rpsBypass ? 'BYP' : 'NORM';
+    document.getElementById('rpsBypassTxt').textContent = state.rpsBypass ? 'BYPASSED (NO AUTO SCRAM)' : 'NORMAL (AUTO TRIPS ON)';
+    document.getElementById('rpsBypassBox').className = 'ctrl-row' + (state.rpsBypass ? ' hazard-border' : '');
+
+    // Bay 2
+    document.getElementById('bay2Meta').textContent = 'MSIV: ' + (state.msivOpen ? 'OPEN' : 'SHUT');
+    document.getElementById('fwSetTxt').textContent = state.fwDemand + '%';
+    document.getElementById('btnMsiv').textContent = state.msivOpen ? 'OPEN' : 'CLOSED';
+    document.getElementById('btnMsiv').className = 'hw-btn ' + (state.msivOpen ? 'green' : 'crimson');
+    document.getElementById('btnSrv').textContent = 'SRV: ' + (state.srvOpen ? 'OPEN' : 'AUTO');
+    document.getElementById('btnSrv').className = 'hw-btn ' + (state.srvOpen ? 'crimson' : 'amber');
+    document.getElementById('btnTurb').textContent = 'TURB: ' + (state.turbRun ? 'RUN' : 'TRIP');
+    document.getElementById('btnTurb').className = 'hw-btn ' + (state.turbRun ? 'green' : 'crimson');
+
+    // Bay 3 ECCS Split-Lens
+    const setLens = (topId, botId, run, ok, okTxt, noTxt) => {
+      document.getElementById(topId).className = 'lens-top' + (run ? ' running' : '');
+      const b = document.getElementById(botId);
+      b.className = 'lens-bot ' + (ok ? 'pwr-ok' : 'pwr-no');
+      b.textContent = ok ? (run ? 'RUNNING' : okTxt) : noTxt;
+    };
+    const dcOk = state.dcBatt > 0.5;
+    setLens('lTopHpci', 'lBotHpci', state.hpciOn, dcOk, 'DC OK', 'NO DC');
+    setLens('lTopRcic', 'lBotRcic', state.rcicOn, dcOk, 'DC OK', 'NO DC');
+    setLens('lTopCsa', 'lBotCsa', state.csaOn, state.bus1eaLive, '1E-A OK', 'NO PWR');
+    setLens('lTopLpcia', 'lBotLpcia', state.lpciaOn, state.bus1eaLive, '1E-A OK', 'NO PWR');
+    setLens('lTopLpcib', 'lBotLpcib', state.lpcibOn, state.bus1ebLive, '1E-B OK', 'NO PWR');
+    setLens('lTopVent', 'lBotVent', state.ventOn, true, 'READY', 'OFF');
+
+    // Bay 4 Breakers
+    const setFlag = (id, text, cls) => {
+      const f = document.getElementById(id);
+      f.textContent = text;
+      f.className = 'flag-ind ' + cls;
+    };
+    setFlag('flgGrid', state.gridBreaker ? (state.gridLive ? 'CLOSED' : 'NO GRID') : 'OPEN', state.gridBreaker && state.gridLive ? 'flag-closed' : 'flag-open');
+    setFlag('flgTie', state.busTie ? 'CLOSED' : 'OPEN', state.busTie ? 'flag-edg' : 'flag-open');
+    setFlag('flgEdga', !state.edgaAvail ? 'FAILED' : state.edgaRun ? 'RUN' : 'STBY', !state.edgaAvail ? 'flag-closed' : state.edgaRun ? 'flag-edg' : 'flag-open');
+    setFlag('flgEdgb', !state.edgbAvail ? 'FAILED' : state.edgbRun ? 'RUN' : 'STBY', !state.edgbAvail ? 'flag-closed' : state.edgbRun ? 'flag-edg' : 'flag-open');
+    document.getElementById('btnDcShed').textContent = state.dcShed ? 'SHED ON' : 'NORMAL';
+    document.getElementById('btnDcShed').className = 'hw-btn ' + (state.dcShed ? 'amber' : '');
+  }
+
+  /* ---------- 7. EVENT BINDINGS ---------- */
+  // Speed controls
+  [0,1,3,10].forEach(s => {
+    document.getElementById('spd' + s).addEventListener('click', () => {
+      ensureAudio(); sfxClick();
+      simSpeed = s;
+      [0,1,3,10].forEach(k => document.getElementById('spd' + k).classList.toggle('active-speed', k === s));
+    });
+  });
+
+  document.getElementById('btnAudio').addEventListener('click', (e) => {
+    ensureAudio();
+    audioEnabled = !audioEnabled;
+    e.target.textContent = 'AUDIO: ' + (audioEnabled ? 'ON' : 'OFF');
+    e.target.className = 'hw-btn ' + (audioEnabled ? 'green' : 'navy');
+    if (audioEnabled) sfxClick();
+  });
+
+  document.getElementById('btnLamp').addEventListener('click', (e) => {
+    ensureAudio(); sfxClick();
+    lampTest = !lampTest;
+    e.target.classList.toggle('active-speed', lampTest);
+  });
+
+  function doAck() {
+    ensureAudio(); sfxClick();
+    ANNUN_DEFS.forEach(d => { if (state['al_' + d.id]) state['ack_' + d.id] = true; });
+  }
+  document.getElementById('btnAck').addEventListener('click', doAck);
+  document.getElementById('btnSilence').addEventListener('click', () => { ensureAudio(); sfxClick(); alarmSilenced = true; });
+
+  document.getElementById('btnResetTrip').addEventListener('click', () => {
+    ensureAudio(); sfxClick();
+    if (state.level >= 12.5 && state.dwPress < 2.5 && !state.atwsActive) {
+      state.scrammed = false;
+      state.rods = 18;
+      state.turbRun = true;
+      document.getElementById('btnScram').classList.remove('latched');
+      document.getElementById('scramCover').classList.remove('open');
+      scramCoverOpen = false;
+      logSOE('OPS', 'RPS Scram Trip RESET. Reactor ready for controlled startup.');
+    } else {
+      logSOE('WARN', 'Cannot Reset Trip: Clear Low Level / Drywell / ATWS first.');
+    }
+  });
+
+  document.getElementById('btnRestart').addEventListener('click', () => {
+    ensureAudio(); sfxBreaker();
+    initState();
+  });
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ensureAudio(); sfxClick();
+      const target = btn.getAttribute('data-tab');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      ['chart','soe','eop','phys'].forEach(t => {
+        document.getElementById('tab-' + t).style.display = (t === target) ? 'block' : 'none';
+      });
+    });
+  });
+
+  // Bay 1: Scram Guard & Button
+  document.getElementById('scramCover').addEventListener('click', () => {
+    ensureAudio(); sfxClick();
+    scramCoverOpen = true;
+    document.getElementById('scramCover').classList.add('open');
+    document.getElementById('scramHint').textContent = 'GUARD OPEN — PRESS SCRAM';
+  });
+  document.getElementById('btnScram').addEventListener('click', () => {
+    ensureAudio();
+    triggerScram('MANUAL OPERATOR SCRAM');
+  });
+  document.getElementById('btnRpsBypass').addEventListener('click', () => {
+    ensureAudio(); sfxBreaker();
+    state.rpsBypass = !state.rpsBypass;
+    logSOE(state.rpsBypass ? 'WARN' : 'OPS', state.rpsBypass ? 'RPS BYPASS ENGAGED — Auto scrams inhibited!' : 'RPS BYPASS restored to NORMAL.');
+  });
+  document.getElementById('btnRodIn').addEventListener('click', () => { ensureAudio(); sfxClick(); state.rodCmd = -1; });
+  document.getElementById('btnRodHold').addEventListener('click', () => { ensureAudio(); sfxClick(); state.rodCmd = 0; });
+  document.getElementById('btnRodOut').addEventListener('click', () => { ensureAudio(); sfxClick(); state.rodCmd = 1; });
+  document.getElementById('btnSlc').addEventListener('click', () => {
+    ensureAudio(); sfxBreaker();
+    state.slcOn = !state.slcOn;
+    logSOE('OPS', 'SLC Boron Injection ' + (state.slcOn ? 'STARTED' : 'STOPPED'));
+  });
+
+  // Bay 2
+  document.getElementById('fwSlider').addEventListener('input', (e) => { state.fwDemand = Number(e.target.value); });
+  document.getElementById('btnMsiv').addEventListener('click', () => { ensureAudio(); sfxBreaker(); state.msivOpen = !state.msivOpen; logSOE('OPS', 'MSIV ' + (state.msivOpen ? 'OPENED' : 'CLOSED')); });
+  document.getElementById('btnRecTrip').addEventListener('click', () => { ensureAudio(); sfxClick(); state.recirc = 0; });
+  document.getElementById('btnRecLow').addEventListener('click', () => { ensureAudio(); sfxClick(); state.recirc = 1; });
+  document.getElementById('btnRecHigh').addEventListener('click', () => { ensureAudio(); sfxClick(); state.recirc = 2; });
+  document.getElementById('btnSrv').addEventListener('click', () => { ensureAudio(); sfxBreaker(); state.srvOpen = !state.srvOpen; logSOE('OPS', 'ADS/SRV Blowdown ' + (state.srvOpen ? 'OPENED' : 'AUTO')); });
+  document.getElementById('btnTurb').addEventListener('click', () => { ensureAudio(); sfxBreaker(); state.turbRun = !state.turbRun; logSOE('OPS', 'Main Turbine ' + (state.turbRun ? 'RUNNING' : 'TRIPPED')); });
+
+  // Bay 3 ECCS
+  document.getElementById('btnHpci').addEventListener('click', () => { ensureAudio(); sfxClick(); if (state.dcBatt > 0.5) state.hpciOn = !state.hpciOn; });
+  document.getElementById('btnRcic').addEventListener('click', () => { ensureAudio(); sfxClick(); if (state.dcBatt > 0.5) state.rcicOn = !state.rcicOn; });
+  document.getElementById('btnCsa').addEventListener('click', () => { ensureAudio(); sfxClick(); if (state.bus1eaLive) state.csaOn = !state.csaOn; else logSOE('WARN', 'Core Spray A has NO PWR (Bus 1E-A dead).'); });
+  document.getElementById('btnLpcia').addEventListener('click', () => { ensureAudio(); sfxClick(); if (state.bus1eaLive) state.lpciaOn = !state.lpciaOn; else logSOE('WARN', 'LPCI A has NO PWR (Bus 1E-A dead).'); });
+  document.getElementById('btnLpcib').addEventListener('click', () => { ensureAudio(); sfxClick(); if (state.bus1ebLive) state.lpcibOn = !state.lpcibOn; else logSOE('WARN', 'LPCI B has NO PWR (Bus 1E-B dead).'); });
+  document.getElementById('btnVent').addEventListener('click', () => { ensureAudio(); sfxBreaker(); state.ventOn = !state.ventOn; logSOE('WARN', 'Wetwell Containment Vent ' + (state.ventOn ? 'OPENED' : 'CLOSED')); });
+
+  // Bay 4 Electrical + One-Line SVG tie click
+  document.getElementById('btnGrid').addEventListener('click', () => { ensureAudio(); sfxBreaker(); state.gridBreaker = !state.gridBreaker; });
+  const toggleTie = () => { ensureAudio(); sfxBreaker(); state.busTie = !state.busTie; logSOE('OPS', 'Bus Tie 1E-A↔B ' + (state.busTie ? 'CLOSED' : 'OPENED')); };
+  document.getElementById('btnTie').addEventListener('click', toggleTie);
+  document.getElementById('elTieBtn').addEventListener('click', toggleTie);
+  document.getElementById('elTieTxt').addEventListener('click', toggleTie);
+  document.getElementById('btnEdga').addEventListener('click', () => { ensureAudio(); sfxBreaker(); if (state.edgaAvail) state.edgaRun = !state.edgaRun; else logSOE('WARN', 'EDG-A FAILED — Repair required.'); });
+  document.getElementById('btnEdgb').addEventListener('click', () => { ensureAudio(); sfxBreaker(); if (state.edgbAvail) state.edgbRun = !state.edgbRun; else logSOE('WARN', 'EDG-B FAILED — Repair required.'); });
+  document.getElementById('btnDcShed').addEventListener('click', () => { ensureAudio(); sfxClick(); state.dcShed = !state.dcShed; });
+
+  // Bay 5 Fault Injector (DBA & BDBA)
+  document.querySelectorAll('[data-fault]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ensureAudio();
+      const f = btn.getAttribute('data-fault');
+      if (f === 'adverseRod') {
+        state.advRodFault = true;
+        logSOE('WARN', 'DBA: Adverse Control Rod Withdrawal initiated!');
+      } else if (f === 'fuelLeak') {
+        state.fuelLeak = true;
+        logSOE('CRIT', 'DBA: Fuel Channel Leak detected inside core shroud!');
+      } else if (f === 'obe') {
+        state.seismicLevel = 0.15;
+        quakeTimer = 2.5;
+        document.getElementById('app').classList.add('shake-obe');
+        sfxQuake();
+        logSOE('WARN', 'DBA: Seismic OBE (0.15g) ground motion detected!');
+      } else if (f === 'loop') {
+        state.gridLive = false;
+        sfxBreaker();
+        logSOE('CRIT', 'DBA: Loss of Offsite Power (LOOP) — 500kV Grid Lost!');
+      } else if (f === 'bus1ea') {
+        state.bus1eaFault = true;
+        sfxBreaker();
+        logSOE('CRIT', 'DBA: Bus 1E-A Fault — Div I Emergency Bus unpowered!');
+      } else if (f === 'lossFw') {
+        state.fwLost = true;
+        logSOE('WARN', 'DBA: Loss of Main Feedwater Pumps!');
+      } else if (f === 'sse') {
+        state.seismicLevel = 0.45;
+        state.gridLive = false;
+        state.fuelLeak = true;
+        state.stuckRods = true;
+        quakeTimer = 4.0;
+        document.getElementById('app').classList.add('shake-sse');
+        sfxQuake();
+        logSOE('CRIT', 'BDBA: MAJOR EARTHQUAKE SSE (0.45g)! LOOP + Fuel Leak + Rods Stuck!');
+      } else if (f === 'sbo') {
+        state.gridLive = false;
+        state.edgaAvail = false; state.edgaRun = false;
+        state.edgbAvail = false; state.edgbRun = false;
+        sfxBreaker();
+        logSOE('CRIT', 'BDBA: STATION BLACKOUT (SBO)! Offsite + Both EDGs Failed!');
+      } else if (f === 'atws') {
+        state.atwsActive = true;
+        state.stuckRods = true;
+        state.msivOpen = false;
+        state.turbRun = false;
+        logSOE('CRIT', 'BDBA: ATWS! MSIV closed, turbine tripped, control rods jammed!');
+      }
+    });
+  });
+
+  document.getElementById('btnRepair').addEventListener('click', () => {
+    ensureAudio(); sfxClick();
+    state.advRodFault = false;
+    state.fuelLeak = false;
+    state.seismicLevel = 0;
+    state.gridLive = true;
+    state.gridBreaker = true;
+    state.edgaAvail = true;
+    state.edgbAvail = true;
+    state.bus1eaFault = false;
+    state.fwLost = false;
+    state.stuckRods = false;
+    state.atwsActive = false;
+    logSOE('OPS', 'REPAIR/CLEAR: Mechanical & electrical faults cleared.');
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); doAck(); }
+    else if (e.key === 's' || e.key === 'S') { alarmSilenced = true; }
+    else if (e.key === 'l' || e.key === 'L') { lampTest = !lampTest; }
+  });
+
+  /* ---------- 8. BOOT ---------- */
+  initState();
+  setInterval(() => {
+    stepPhysics(0.1);
+    renderUI();
+  }, 100);
+  setInterval(() => {
+    flashPhase = !flashPhase;
+  }, 450);
+})();
+</script>
+</body>
+</html>
