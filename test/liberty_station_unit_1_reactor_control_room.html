@@ -1,0 +1,2382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LIBERTY STATION — UNIT 1 | Main Control Room Simulator</title>
+  <style>
+    /* =====================================================================
+       TYPOGRAPHY & 7-SEGMENT FONT DECLARATION
+       ===================================================================== */
+    @font-face {
+      font-family: 'SevenSegment';
+      src: url('/typeface/seven.ttf') format('truetype');
+      font-display: swap;
+    }
+
+    :root {
+      /* Authentic US Control-Room Matte Palette (Minimal Gradients) */
+      --navy-header: #1b2f4e;
+      --navy-dark: #132238;
+      --crimson: #9f2932;
+      --ivory: #efeae0;
+      --brass: #a98b4f;
+      --brass-dark: #7a6335;
+
+      --putty: #c8c5b8;
+      --putty-light: #d7d4c8;
+      --putty-dark: #a6a294;
+      --sage: #a9b2aa;
+      --sage-dark: #889289;
+      --slate: #4f5f6d;
+      --slate-dark: #38444f;
+      --charcoal: #23272b;
+      --charcoal-deep: #181b1e;
+
+      --seg-yellow: #f2d12d;
+      --seg-bg: #17150a;
+      --seg-ghost: rgba(242, 209, 45, 0.08);
+      --seg-off: #1e1c14;
+
+      --lamp-red: #d92b2b;
+      --lamp-amber: #e59a1a;
+      --lamp-green: #2fa34a;
+      --lamp-white: #f4f1e6;
+      --lamp-off: #2c2f33;
+
+      --text-dark: #1a1d20;
+      --text-muted: #454a4f;
+      --font-sans: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: 'Courier New', Consolas, monospace;
+      --font-seg: 'SevenSegment', 'Courier New', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: #2c3136;
+      color: var(--text-dark);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      overflow-x: hidden;
+    }
+
+    /* Main Room Container */
+    #room {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: #b7b4a8;
+    }
+
+    /* Emergency Bus Dead / Room Lights Out Overlay */
+    #blackout-overlay {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(8, 10, 14, 0.72);
+      z-index: 40;
+      opacity: 0;
+      transition: opacity 0.25s linear;
+    }
+    #room.emerg-bus-dead #blackout-overlay {
+      opacity: 1;
+    }
+    /* Faint DC emergency desk-lamp pools so operator can recover */
+    #room.emerg-bus-dead .dc-vital-keep-lit {
+      position: relative;
+      z-index: 45;
+      box-shadow: 0 0 0 1px #52472a, 0 0 18px rgba(242, 209, 45, 0.22);
+    }
+
+    /* Seismic Shake Animation */
+    @keyframes seismicShake {
+      0% { transform: translate(0, 0); }
+      15% { transform: translate(-5px, 3px); }
+      30% { transform: translate(4px, -4px); }
+      45% { transform: translate(-6px, -2px); }
+      60% { transform: translate(5px, 4px); }
+      75% { transform: translate(-3px, 2px); }
+      90% { transform: translate(3px, -2px); }
+      100% { transform: translate(0, 0); }
+    }
+    #room.shaking {
+      animation: seismicShake 0.22s linear infinite;
+    }
+
+    /* =====================================================================
+       1. INLINE TOP HEADER BAR
+       ===================================================================== */
+    .top-header {
+      position: relative;
+      z-index: 50;
+      background-color: var(--navy-header);
+      color: var(--ivory);
+      border-bottom: 3px solid var(--crimson);
+      box-shadow: 0 2px 0 var(--ivory), 0 4px 0 var(--brass-dark);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+
+    .header-left, .header-center, .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .plant-plaque {
+      background-color: var(--navy-dark);
+      border: 2px solid var(--brass);
+      padding: 4px 10px;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+    .plant-plaque .name {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      color: var(--ivory);
+      white-space: nowrap;
+    }
+    .plant-plaque .sub {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 1.4px;
+      color: var(--brass);
+      white-space: nowrap;
+    }
+
+    .inline-clock-box {
+      background-color: var(--charcoal-deep);
+      border: 2px inset #4a5159;
+      padding: 3px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      min-width: 92px;
+    }
+    .inline-clock-box .clock-val {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ivory);
+      letter-spacing: 1px;
+      line-height: 1.1;
+    }
+    .inline-clock-box .clock-lbl {
+      font-size: 8px;
+      letter-spacing: 0.9px;
+      color: #9ba5b0;
+      text-transform: uppercase;
+    }
+
+    /* Inline APRM Readout (STRICTLY percentage only inside display) */
+    .inline-aprm-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--charcoal);
+      border: 2px solid var(--brass-dark);
+      padding: 2px 6px;
+    }
+    .inline-aprm-label {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--ivory);
+      letter-spacing: 0.8px;
+      text-align: right;
+      line-height: 1.15;
+    }
+    .seg-display.aprm-inline {
+      min-width: 96px;
+      height: 30px;
+      font-size: 22px;
+      padding: 0 6px;
+    }
+
+    .us-flag-svg {
+      display: block;
+      width: 58px;
+      height: 31px;
+      border: 1px solid var(--ivory);
+      flex-shrink: 0;
+    }
+
+    /* Header Utility Buttons */
+    .hdr-btn {
+      background-color: var(--putty);
+      color: var(--text-dark);
+      border-top: 2px solid var(--putty-light);
+      border-left: 2px solid var(--putty-light);
+      border-right: 2px solid var(--putty-dark);
+      border-bottom: 2px solid var(--putty-dark);
+      font-family: var(--font-sans);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      padding: 5px 8px;
+      cursor: pointer;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .hdr-btn:active {
+      border-top: 2px solid var(--putty-dark);
+      border-left: 2px solid var(--putty-dark);
+      border-right: 2px solid var(--putty-light);
+      border-bottom: 2px solid var(--putty-light);
+    }
+    .hdr-btn.warn {
+      background-color: #d9a030;
+      border-color: #f0c05a #916614 #916614 #f0c05a;
+      color: #161209;
+    }
+    .hdr-btn.danger {
+      background-color: var(--crimson);
+      border-color: #c94650 #69171d #69171d #c94650;
+      color: var(--ivory);
+    }
+    .hdr-btn.active {
+      background-color: #2e6b3f;
+      border-color: #4d9961 #1a4024 #1a4024 #4d9961;
+      color: var(--ivory);
+    }
+
+    /* =====================================================================
+       2. 7-SEGMENT DISPLAYS (YELLOW, /typeface/seven.ttf)
+       ===================================================================== */
+    .meter-card {
+      background-color: var(--charcoal);
+      border: 2px solid var(--charcoal-deep);
+      box-shadow: inset 1px 1px 0 #3f454d;
+      padding: 4px 5px 3px 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .meter-title {
+      font-size: 9px;
+      font-weight: 700;
+      color: #cfd4da;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .meter-unit {
+      color: #9ba5b0;
+      font-size: 8px;
+      font-weight: 600;
+    }
+    .seg-display {
+      background-color: var(--seg-bg);
+      color: var(--seg-yellow);
+      font-family: var(--font-seg);
+      font-size: 20px;
+      letter-spacing: 1px;
+      line-height: 1;
+      height: 28px;
+      padding: 2px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      border: 2px inset #38331a;
+      text-shadow: 0 0 6px rgba(242, 209, 45, 0.35);
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .seg-display.is-err {
+      color: var(--seg-yellow);
+      justify-content: center;
+      letter-spacing: 2px;
+    }
+    /* Powered OFF / Dead Bus: completely dark & blank, NOT "Err" */
+    .seg-display.bus-off {
+      background-color: var(--seg-off);
+      color: transparent !important;
+      text-shadow: none !important;
+      border-color: #20201d;
+    }
+    .meter-bus-tag {
+      font-size: 8px;
+      font-family: var(--font-mono);
+      color: #8b949e;
+      text-align: right;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .meter-bus-tag.bus-dead-tag {
+      color: #c94650;
+    }
+
+    /* =====================================================================
+       3. OVERHEAD ANNUNCIATOR WINDOW LIGHTBOX
+       ===================================================================== */
+    .annunciator-bar {
+      position: relative;
+      z-index: 46;
+      background-color: var(--charcoal-deep);
+      border-bottom: 3px solid var(--slate-dark);
+      padding: 5px 10px;
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      gap: 4px;
+    }
+    @media (max-width: 1100px) {
+      .annunciator-bar {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 720px) {
+      .annunciator-bar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .ann-tile {
+      background-color: #25282c;
+      border: 2px inset #16181a;
+      color: #555b62;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-align: center;
+      padding: 4px 3px;
+      min-height: 29px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+      text-transform: uppercase;
+    }
+    .ann-tile.lit-red {
+      background-color: #b8232c;
+      color: #fff8e7;
+      border-color: #e0535c #6b1117 #6b1117 #e0535c;
+    }
+    .ann-tile.lit-amber {
+      background-color: #c98614;
+      color: #141008;
+      border-color: #ebb24d #7a4f06 #7a4f06 #ebb24d;
+    }
+    .ann-tile.lit-white {
+      background-color: #e3decb;
+      color: #1a1d20;
+      border-color: #ffffff #9c9581 #9c9581 #ffffff;
+    }
+    @keyframes flashRed {
+      0%, 49% { background-color: #d92b2b; color: #fff8e7; }
+      50%, 100% { background-color: #4f1619; color: #9c7174; }
+    }
+    @keyframes flashAmber {
+      0%, 49% { background-color: #e59a1a; color: #141008; }
+      50%, 100% { background-color: #573b0c; color: #a88d5b; }
+    }
+    @keyframes flashWhite {
+      0%, 49% { background-color: #f4f1e6; color: #1a1d20; }
+      50%, 100% { background-color: #5e5a4d; color: #b8b19c; }
+    }
+    .ann-tile.flash-red { animation: flashRed 0.7s step-end infinite; }
+    .ann-tile.flash-amber { animation: flashAmber 0.7s step-end infinite; }
+    .ann-tile.flash-white { animation: flashWhite 0.7s step-end infinite; }
+
+    /* =====================================================================
+       4. THREE-PANEL MAIN CONTROL ROOM BENCH
+       ===================================================================== */
+    .bench {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 330px minmax(440px, 1fr) 340px;
+      gap: 8px;
+      padding: 8px;
+      align-items: start;
+    }
+    @media (max-width: 1220px) {
+      .bench {
+        grid-template-columns: 1fr 1fr;
+      }
+      .panel-right {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+    }
+    @media (max-width: 820px) {
+      .bench {
+        grid-template-columns: 1fr;
+      }
+      .panel-right {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background-color: var(--putty);
+      border-top: 2px solid var(--putty-light);
+      border-left: 2px solid var(--putty-light);
+      border-right: 2px solid var(--putty-dark);
+      border-bottom: 2px solid var(--putty-dark);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 6px;
+    }
+    .panel-sage { background-color: var(--sage); border-color: #c2cbc3 #717b72 #717b72 #c2cbc3; }
+
+    .panel-header {
+      background-color: var(--slate);
+      color: var(--ivory);
+      border-bottom: 2px solid var(--brass);
+      padding: 4px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+    }
+    .panel-subbox {
+      background-color: #bfbcb0;
+      border: 1px solid #8f8b7e;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .subbox-title {
+      font-size: 9px;
+      font-weight: 800;
+      color: #2c3136;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      border-bottom: 1px solid #969285;
+      padding-bottom: 2px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+
+    /* Indicator Lamps */
+    .lamp-row { display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; color: #222; }
+    .lamp {
+      width: 11px; height: 11px; border-radius: 50%;
+      background-color: var(--lamp-off);
+      border: 1px solid #141618;
+      display: inline-block; flex-shrink: 0;
+    }
+    .lamp.on-red { background-color: var(--lamp-red); box-shadow: 0 0 6px rgba(217,43,43,0.8); }
+    .lamp.on-amber { background-color: var(--lamp-amber); box-shadow: 0 0 6px rgba(229,154,26,0.8); }
+    .lamp.on-green { background-color: var(--lamp-green); box-shadow: 0 0 6px rgba(47,163,74,0.8); }
+
+    /* Hardware Switches & Controls */
+    .ctrl-block {
+      background-color: #b4b1a4;
+      border: 1px solid #8a8679;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      align-items: center;
+    }
+    .ctrl-label {
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: #1f2326;
+      text-align: center;
+    }
+    .pos-group {
+      display: flex;
+      width: 100%;
+      border: 1px solid #2b2f33;
+      background-color: #2c3136;
+    }
+    .pos-btn {
+      flex: 1;
+      background-color: #3a4047;
+      color: #cfd4da;
+      border: none;
+      border-right: 1px solid #23272b;
+      font-size: 8px;
+      font-weight: 800;
+      padding: 4px 2px;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+    .pos-btn:last-child { border-right: none; }
+    .pos-btn.sel {
+      background-color: #efeae0;
+      color: #15181c;
+    }
+    .pos-btn.sel-red {
+      background-color: var(--crimson);
+      color: #fff;
+    }
+    .pos-btn.sel-green {
+      background-color: #2b7a41;
+      color: #fff;
+    }
+    .pos-btn.sel-amber {
+      background-color: #d48c19;
+      color: #151208;
+    }
+
+    /* Tactile Pushbuttons */
+    .hw-btn {
+      background-color: #d4d1c5;
+      border-top: 2px solid #eceae0;
+      border-left: 2px solid #eceae0;
+      border-right: 2px solid #807d70;
+      border-bottom: 2px solid #807d70;
+      color: #1a1d20;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 4px 6px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .hw-btn:active {
+      border-top: 2px solid #807d70;
+      border-left: 2px solid #807d70;
+      border-right: 2px solid #eceae0;
+      border-bottom: 2px solid #eceae0;
+    }
+    .hw-btn.red {
+      background-color: #a82831;
+      color: #fff;
+      border-color: #d44d57 #631318 #631318 #d44d57;
+    }
+    .hw-btn.green {
+      background-color: #2a783f;
+      color: #fff;
+      border-color: #49a161 #174523 #174523 #49a161;
+    }
+
+    /* Keyswitch Visual */
+    .keyswitch-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      background-color: #a8a599;
+      border: 1px solid #78756a;
+      padding: 5px;
+      width: 100%;
+    }
+    .key-cylinder {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background-color: #3a3f45;
+      border: 3px solid #8f969e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .key-cylinder.brass-collar {
+      border-color: var(--brass);
+      background-color: #292d30;
+    }
+    .key-blade {
+      width: 7px;
+      height: 30px;
+      background-color: #c9a962;
+      border: 1px solid #59461d;
+      transition: transform 0.16s ease;
+    }
+    .key-blade.steel {
+      background-color: #c4cad1;
+      border-color: #495057;
+    }
+    .key-pos-label {
+      font-size: 9px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: #1c1f24;
+      background-color: #e6e2d5;
+      border: 1px solid #7d796e;
+      padding: 1px 5px;
+    }
+
+    /* Guarded SCRAM Mushroom Button */
+    .scram-guard-box {
+      position: relative;
+      width: 92px;
+      height: 78px;
+      background-color: #1f2326;
+      border: 2px solid #d4b22a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+    }
+    .scram-mushroom {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background-color: #b8212b;
+      border: 4px solid #6e1016;
+      color: #fff;
+      font-size: 8px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .scram-mushroom:active {
+      background-color: #8f161e;
+      transform: translateY(1px);
+    }
+    .lucite-cover {
+      position: absolute;
+      inset: 2px;
+      background-color: rgba(235, 224, 155, 0.34);
+      border: 2px dashed #d9b226;
+      color: #1a1506;
+      font-size: 8px;
+      font-weight: 900;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 3px;
+      cursor: pointer;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    .lucite-cover.open {
+      transform: translateY(-92%) scaleY(0.28);
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    /* Mimic SVG containers */
+    .mimic-frame {
+      background-color: #1d262e;
+      border: 2px inset #38444f;
+      padding: 4px;
+    }
+    .mimic-frame svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* =====================================================================
+       5. RIGHT PANEL — DOT-MATRIX PRINTER & US LANDLINE PHONE
+       ===================================================================== */
+    .printer-housing {
+      background-color: #c9c4b4;
+      border: 2px solid #8a8576;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .printer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 800;
+      color: #2b2d2f;
+    }
+    .paper-well {
+      position: relative;
+      height: 195px;
+      overflow-y: auto;
+      background-color: #f3f1ea;
+      border: 2px inset #787467;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      line-height: 1.32;
+      color: #1f2529;
+      padding: 4px 14px;
+    }
+    /* Side pin-feed tractor holes via CSS repeating-linear-gradient minimal */
+    .paper-well::before, .paper-well::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 10px;
+      background: repeating-radial-gradient(circle at 5px 7px, #d2cfc4 0 2.5px, transparent 2.6px 14px);
+      pointer-events: none;
+    }
+    .paper-well::before { left: 0; border-right: 1px dashed #c8c4b8; }
+    .paper-well::after { right: 0; border-left: 1px dashed #c8c4b8; }
+    .paper-line {
+      white-space: pre-wrap;
+      word-break: break-word;
+      padding: 1px 3px;
+    }
+    .paper-line:nth-child(even) {
+      background-color: #e4ede2; /* classic green-bar fanfold */
+    }
+    .paper-line.scram {
+      color: #8c171e;
+      font-weight: 700;
+    }
+    .paper-line.warn {
+      color: #7d4e07;
+      font-weight: 700;
+    }
+
+    /* Landline Telephone */
+    .phone-housing {
+      background-color: #b7b3a4;
+      border: 2px solid #7d796c;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .phone-display {
+      background-color: #202721;
+      color: #cfe0c5;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      border: 2px inset #434c44;
+      padding: 5px 6px;
+      min-height: 54px;
+      line-height: 1.3;
+    }
+    .phone-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .dtmf-key {
+      background-color: #e0dcd0;
+      border-top: 2px solid #f4f1e6;
+      border-left: 2px solid #f4f1e6;
+      border-right: 2px solid #8a8679;
+      border-bottom: 2px solid #8a8679;
+      color: #191c1f;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 2px;
+      cursor: pointer;
+    }
+    .dtmf-key:active {
+      border-top: 2px solid #8a8679;
+      border-left: 2px solid #8a8679;
+      border-right: 2px solid #f4f1e6;
+      border-bottom: 2px solid #f4f1e6;
+    }
+    .directory-card {
+      background-color: #efeae0;
+      border: 1px solid #8a8679;
+      padding: 4px 6px;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      line-height: 1.35;
+      color: #1e2328;
+    }
+    .handset-btn {
+      width: 100%;
+      padding: 5px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 2px solid #2b2f33;
+      background-color: #36404a;
+      color: var(--ivory);
+      text-transform: uppercase;
+    }
+    .handset-btn.off-hook {
+      background-color: var(--crimson);
+    }
+
+    /* =====================================================================
+       6. MALFUNCTIONS & INSTRUCTOR DRAWER
+       ===================================================================== */
+    #malfunction-drawer {
+      position: fixed;
+      top: 52px;
+      right: 0;
+      width: 340px;
+      max-width: 96vw;
+      max-height: calc(100vh - 60px);
+      overflow-y: auto;
+      background-color: var(--putty);
+      border-left: 3px solid var(--navy-header);
+      border-bottom: 3px solid var(--navy-header);
+      box-shadow: -4px 4px 12px rgba(0, 0, 0, 0.35);
+      z-index: 60;
+      padding: 8px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+    #malfunction-drawer.open {
+      display: flex;
+    }
+    .malf-btn {
+      text-align: left;
+      background-color: #dbd7ca;
+      border: 1px solid #7d796b;
+      padding: 5px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #1a1d20;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .malf-btn:hover { background-color: #e8e4d8; }
+    .malf-btn.active-fault {
+      background-color: #b8232c;
+      color: #fff;
+      border-color: #691318;
+    }
+    .malf-tag {
+      font-size: 8px;
+      font-family: var(--font-mono);
+      padding: 1px 4px;
+      background-color: #2b3036;
+      color: #f2d12d;
+    }
+
+    /* Compact Toast / Status Banner inside Header */
+    #status-strip {
+      background-color: #22262b;
+      color: #d6d2c4;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      padding: 2px 10px;
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid #0e1012;
+      position: relative;
+      z-index: 46;
+    }
+  </style>
+</head>
+<body>
+<div id="room">
+  <!-- Ambient Emergency Lights Out Overlay -->
+  <div id="blackout-overlay"></div>
+
+  <!-- 1. INLINE TOP HEADER BAR -->
+  <header class="top-header">
+    <div class="header-left">
+      <div class="plant-plaque">
+        <span class="name">LIBERTY STATION — UNIT 1</span>
+        <span class="sub">NRC-CLASS BWR-6 SIMULATOR</span>
+      </div>
+      <div class="inline-clock-box dc-vital-keep-lit" id="clock-toggle" title="Click to toggle SIM / REAL time">
+        <span class="clock-val" id="station-clock">00:00:00</span>
+        <span class="clock-lbl" id="clock-mode-lbl">REAL TIME 24H</span>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <!-- INLINE APRM: STRICTLY PERCENTAGE ONLY INSIDE DISPLAY -->
+      <div class="inline-aprm-wrap" title="Average Power Range Monitor (Bus 1E-A)">
+        <div class="inline-aprm-label">APRM<br/>NEUTRON<br/>FLUX</div>
+        <div class="seg-display aprm-inline" id="disp-aprm">100.0%</div>
+      </div>
+
+      <!-- Authentic Flat SVG United States Flag (13 stripes, 50 stars in 9 rows of 6/5) -->
+      <svg class="us-flag-svg" viewBox="0 0 190 100" aria-label="United States Flag">
+        <rect width="190" height="100" fill="#efeae0"/>
+        <g fill="#9f2932">
+          <rect y="0" width="190" height="7.69"/>
+          <rect y="15.38" width="190" height="7.69"/>
+          <rect y="30.77" width="190" height="7.69"/>
+          <rect y="46.15" width="190" height="7.69"/>
+          <rect y="61.54" width="190" height="7.69"/>
+          <rect y="76.92" width="190" height="7.69"/>
+          <rect y="92.31" width="190" height="7.69"/>
+        </g>
+        <rect width="76" height="53.85" fill="#1b2f4e"/>
+        <g id="us-flag-stars" fill="#efeae0"></g>
+      </svg>
+    </div>
+
+    <div class="header-right">
+      <button class="hdr-btn" id="btn-audio">AUDIO: OFF</button>
+      <button class="hdr-btn warn" id="btn-ack">ACK ALARM</button>
+      <button class="hdr-btn" id="btn-silence">SILENCE HORN</button>
+      <button class="hdr-btn danger" id="btn-malf-toggle">MALFUNCTIONS</button>
+      <select class="hdr-btn" id="preset-select" title="Load preset plant state">
+        <option value="">RESET...</option>
+        <option value="full">100% FULL POWER</option>
+        <option value="startup">HOT STARTUP</option>
+        <option value="cold">COLD SHUTDOWN</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- 2. OVERHEAD ANNUNCIATOR LIGHTBOX (18 Tiles) -->
+  <section class="annunciator-bar dc-vital-keep-lit" id="annunciator-grid">
+    <div class="ann-tile" id="ann-taf" title="TAF ALARM: 1.5s D#-F RISING">TAF LOW LEVEL<br/>(1.5s D#-F)</div>
+    <div class="ann-tile" id="ann-aprm">APRM HIGH FLUX</div>
+    <div class="ann-tile" id="ann-scram">SCRAM ACTIVE</div>
+    <div class="ann-tile" id="ann-rps-byp">RPS BYPASSED</div>
+    <div class="ann-tile" id="ann-seismic">SEISMIC EVENT</div>
+    <div class="ann-tile" id="ann-leak">FUEL CHNL LEAK</div>
+    <div class="ann-tile" id="ann-loop">OFFSITE PWR LOSS</div>
+    <div class="ann-tile" id="ann-bus-dead">EMERG BUS DEAD</div>
+    <div class="ann-tile" id="ann-edg-a">EDG-1A RUN/FAIL</div>
+
+    <div class="ann-tile" id="ann-edg-b">EDG-1B RUN/FAIL</div>
+    <div class="ann-tile" id="ann-msiv">MSIV ISOLATED</div>
+    <div class="ann-tile" id="ann-sensor">SENSOR ERR</div>
+    <div class="ann-tile" id="ann-atws">ATWS / ROD DRIFT</div>
+    <div class="ann-tile" id="ann-hpci">HPCI ACTIVE</div>
+    <div class="ann-tile" id="ann-slcs">SLCS INJECTED</div>
+    <div class="ann-tile" id="ann-supp">SUPP POOL HIGH</div>
+    <div class="ann-tile" id="ann-phone">LOAD DISP CALL</div>
+    <div class="ann-tile" id="ann-turb">TURBINE TRIP</div>
+  </section>
+
+  <!-- Live Operational Status Strip -->
+  <div id="status-strip" class="dc-vital-keep-lit">
+    <span id="status-mode-text">UNIT 1: STEADY STATE 100.0% | RPS: NORMAL | BUS 1E-A: ENERGIZED | DC VITAL: ON</span>
+    <span id="status-alarm-text">ALARMS: CLEAR</span>
+  </div>
+
+  <!-- 3. THREE-PANEL MAIN CONTROL ROOM BENCH -->
+  <main class="bench">
+    <!-- (A) LEFT PANEL: ELECTRICAL & EMERGENCY SYSTEMS -->
+    <section class="panel panel-left">
+      <div class="panel-header">
+        <span>PANEL 1L — ELECTRICAL &amp; EMERGENCY</span>
+        <span>500KV / 4.16KV / 125VDC</span>
+      </div>
+
+      <!-- One-Line Mimic SVG -->
+      <div class="mimic-frame">
+        <svg viewBox="0 0 300 135" id="elec-mimic">
+          <!-- Static labels -->
+          <text x="6" y="12" fill="#efeae0" font-size="7" font-family="monospace">500kV GRID</text>
+          <text x="172" y="12" fill="#efeae0" font-size="7" font-family="monospace">MAIN GEN</text>
+          <text x="6" y="54" fill="#cfd4da" font-size="7" font-family="monospace">STARTUP XFMR</text>
+          <text x="200" y="54" fill="#cfd4da" font-size="7" font-family="monospace">NORM BUS 1A/1B</text>
+          <text x="6" y="96" fill="#f2d12d" font-size="7" font-family="monospace">BUS 1E-A</text>
+          <text x="115" y="96" fill="#f2d12d" font-size="7" font-family="monospace">BUS 1E-B</text>
+          <text x="215" y="96" fill="#9fc2ff" font-size="7" font-family="monospace">125V DC VITAL</text>
+
+          <!-- Bus lines updated dynamically -->
+          <line id="el-grid-line" x1="55" y1="20" x2="55" y2="48" stroke="#2fa34a" stroke-width="3"/>
+          <line id="el-gen-line" x1="210" y1="20" x2="210" y2="48" stroke="#2fa34a" stroke-width="3"/>
+          <line id="el-norm-bus" x1="30" y1="62" x2="270" y2="62" stroke="#2fa34a" stroke-width="4"/>
+          <line id="el-feed-ea" x1="55" y1="62" x2="55" y2="86" stroke="#f2d12d" stroke-width="3"/>
+          <line id="el-feed-eb" x1="145" y1="62" x2="145" y2="86" stroke="#f2d12d" stroke-width="3"/>
+          <line id="el-tie" x1="80" y1="104" x2="120" y2="104" stroke="#505862" stroke-width="2" stroke-dasharray="4,2"/>
+          <rect id="el-bus-ea" x="20" y="99" width="60" height="10" fill="#2fa34a" stroke="#111"/>
+          <rect id="el-bus-eb" x="120" y="99" width="60" height="10" fill="#2fa34a" stroke="#111"/>
+          <rect id="el-bus-dc" x="210" y="99" width="70" height="10" fill="#3a86ff" stroke="#111"/>
+          <line id="el-edga-line" x1="50" y1="109" x2="50" y2="126" stroke="#505862" stroke-width="2"/>
+          <line id="el-edgb-line" x1="150" y1="109" x2="150" y2="126" stroke="#505862" stroke-width="2"/>
+          <circle id="el-edga-dot" cx="50" cy="126" r="6" fill="#404850" stroke="#fff" stroke-width="1"/>
+          <circle id="el-edgb-dot" cx="150" cy="126" r="6" fill="#404850" stroke="#fff" stroke-width="1"/>
+          <text x="20" y="129" fill="#cfd4da" font-size="7" font-family="monospace">1A</text>
+          <text x="120" y="129" fill="#cfd4da" font-size="7" font-family="monospace">1B</text>
+          <text x="212" y="128" fill="#cfd4da" font-size="7" font-family="monospace">BATT BANK</text>
+        </svg>
+      </div>
+
+      <!-- Electrical Yellow 7-Segment Meters -->
+      <div class="grid-2">
+        <div class="meter-card">
+          <div class="meter-title"><span>Bus 1E-A Volt</span><span class="meter-unit">kV</span></div>
+          <div class="seg-display" id="disp-bus-kv">4.16</div>
+          <div class="meter-bus-tag" id="tag-bus-kv">BUS 1E-A</div>
+        </div>
+        <div class="meter-card">
+          <div class="meter-title"><span>Grid Freq</span><span class="meter-unit">Hz</span></div>
+          <div class="seg-display" id="disp-grid-hz">60.0</div>
+          <div class="meter-bus-tag" id="tag-grid-hz">NORM BUS</div>
+        </div>
+        <div class="meter-card">
+          <div class="meter-title"><span>EDG Freq</span><span class="meter-unit">Hz</span></div>
+          <div class="seg-display" id="disp-edg-hz">0.0</div>
+          <div class="meter-bus-tag" id="tag-edg-hz">BUS 1E-B</div>
+        </div>
+        <div class="meter-card dc-vital-keep-lit">
+          <div class="meter-title"><span>DC Battery</span><span class="meter-unit">VDC</span></div>
+          <div class="seg-display" id="disp-dc-v">125.0</div>
+          <div class="meter-bus-tag" id="tag-dc-v">DC VITAL</div>
+        </div>
+      </div>
+
+      <!-- Breaker Controls -->
+      <div class="panel-subbox">
+        <div class="subbox-title"><span>SWITCHYARD &amp; BUS BREAKERS</span><span>4.16 kV</span></div>
+        <div class="grid-2">
+          <div class="ctrl-block">
+            <span class="ctrl-label">500kV Grid Tie</span>
+            <div class="pos-group" id="sw-grid-tie">
+              <button class="pos-btn" data-val="OPEN">OPEN</button>
+              <button class="pos-btn" data-val="AUTO">AUTO</button>
+              <button class="pos-btn sel-green" data-val="CLOSED">CLSD</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">Main Gen Bkr</span>
+            <div class="pos-group" id="sw-main-gen">
+              <button class="pos-btn" data-val="OPEN">OPEN</button>
+              <button class="pos-btn sel-green" data-val="CLOSED">CLSD</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">Bus Tie 1E-A/B</span>
+            <div class="pos-group" id="sw-bus-tie">
+              <button class="pos-btn sel" data-val="OPEN">OPEN</button>
+              <button class="pos-btn" data-val="TIE">TIE</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">Emerg Room Lights</span>
+            <div class="pos-group" id="sw-room-lights">
+              <button class="pos-btn" data-val="OFF">OFF</button>
+              <button class="pos-btn sel-green" data-val="ON">ON</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">Bus 1E-A Feeder</span>
+            <div class="pos-group" id="sw-feed-ea">
+              <button class="pos-btn sel-green" data-val="NORM">NORM</button>
+              <button class="pos-btn" data-val="OFF">OFF</button>
+              <button class="pos-btn" data-val="EDG">EDG</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">Bus 1E-B Feeder</span>
+            <div class="pos-group" id="sw-feed-eb">
+              <button class="pos-btn sel-green" data-val="NORM">NORM</button>
+              <button class="pos-btn" data-val="OFF">OFF</button>
+              <button class="pos-btn" data-val="EDG">EDG</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Emergency Diesel Generators -->
+      <div class="panel-subbox">
+        <div class="subbox-title"><span>EMERGENCY DIESEL GENERATORS (4s CRANK)</span><span>CLASS 1E</span></div>
+        <div class="grid-2">
+          <div class="ctrl-block">
+            <span class="ctrl-label">EDG-1A Selector</span>
+            <div class="pos-group" id="sw-edg-a">
+              <button class="pos-btn" data-val="OFF">OFF</button>
+              <button class="pos-btn sel-green" data-val="AUTO">AUTO</button>
+              <button class="pos-btn" data-val="MAN">MAN</button>
+            </div>
+            <button class="hw-btn green" id="btn-edg-a-start" style="width:100%;">START EDG-1A</button>
+            <div class="lamp-row"><span class="lamp" id="lamp-edg-a"></span><span id="txt-edg-a">STANDBY</span></div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">EDG-1B Selector</span>
+            <div class="pos-group" id="sw-edg-b">
+              <button class="pos-btn" data-val="OFF">OFF</button>
+              <button class="pos-btn sel-green" data-val="AUTO">AUTO</button>
+              <button class="pos-btn" data-val="MAN">MAN</button>
+            </div>
+            <button class="hw-btn green" id="btn-edg-b-start" style="width:100%;">START EDG-1B</button>
+            <div class="lamp-row"><span class="lamp" id="lamp-edg-b"></span><span id="txt-edg-b">STANDBY</span></div>
+          </div>
+        </div>
+        <div class="ctrl-block dc-vital-keep-lit">
+          <span class="ctrl-label">125V DC Vital Battery Bank</span>
+          <div class="pos-group" id="sw-dc-batt">
+            <button class="pos-btn" data-val="OFF">OFF</button>
+            <button class="pos-btn sel-green" data-val="ON">ON (VITAL)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- (B) CENTER PANEL: REACTOR CORE, PROTECTION & SAFETY SYSTEMS -->
+    <section class="panel panel-sage">
+      <div class="panel-header">
+        <span>PANEL 1C — REACTOR CORE, RPS &amp; ECCS</span>
+        <span>BWR-6 VESSEL</span>
+      </div>
+
+      <!-- BWR Reactor Vessel Live Flat SVG Mimic -->
+      <div class="mimic-frame">
+        <svg viewBox="0 0 420 190" id="vessel-mimic">
+          <!-- Drywell outline -->
+          <rect x="115" y="10" width="190" height="170" rx="18" fill="#172026" stroke="#4f5f6d" stroke-width="2" stroke-dasharray="5,3"/>
+          <text x="122" y="21" fill="#8b9aa8" font-size="7" font-family="monospace">PRIMARY CONTAINMENT / DRYWELL</text>
+
+          <!-- Main Steam Line -> MSIV -> Turbine -->
+          <line x1="210" y1="30" x2="365" y2="30" stroke="#cfd4da" stroke-width="4"/>
+          <rect id="svg-msiv-flag" x="315" y="22" width="22" height="16" fill="#2fa34a" stroke="#111" stroke-width="1"/>
+          <text x="317" y="33" fill="#fff" font-size="7" font-weight="bold" font-family="monospace">MSIV</text>
+          <polygon points="365,18 408,10 408,50 365,42" fill="#3a4a58" stroke="#cfd4da" stroke-width="1.5"/>
+          <text x="373" y="33" fill="#efeae0" font-size="7" font-family="monospace">TURB</text>
+
+          <!-- Feedwater Return -->
+          <line x1="20" y1="88" x2="170" y2="88" stroke="#4aa3df" stroke-width="3"/>
+          <text x="18" y="82" fill="#7ec4f0" font-size="7" font-family="monospace">FEEDWATER / ECCS</text>
+
+          <!-- Suppression Pool (bottom right) -->
+          <rect x="312" y="140" width="96" height="36" fill="#1d354a" stroke="#6c8aa3" stroke-width="1.5"/>
+          <text x="322" y="155" fill="#9fc2ff" font-size="7" font-family="monospace">SUPP POOL</text>
+          <text x="322" y="168" fill="#f2d12d" font-size="8" font-family="monospace" id="svg-supp-txt">95 F</text>
+
+          <!-- Reactor Pressure Vessel -->
+          <rect x="166" y="26" width="88" height="132" rx="22" fill="#232a30" stroke="#b8c0c8" stroke-width="3"/>
+          <!-- Clip path for dynamic water level inside vessel -->
+          <defs>
+            <clipPath id="rpv-clip">
+              <rect x="169" y="29" width="82" height="126" rx="19"/>
+            </clipPath>
+          </defs>
+          <g clip-path="url(#rpv-clip)">
+            <rect id="svg-water" x="169" y="64" width="82" height="92" fill="#246a9c"/>
+          </g>
+
+          <!-- TAF Reference Line (Top of Active Fuel) -->
+          <line x1="158" y1="98" x2="262" y2="98" stroke="#f2d12d" stroke-width="1.5" stroke-dasharray="4,2"/>
+          <text x="122" y="100" fill="#f2d12d" font-size="7" font-weight="bold" font-family="monospace">TAF 0"</text>
+
+          <!-- Fuel Bundles -->
+          <g id="svg-fuel-bundles">
+            <rect x="182" y="98" width="12" height="44" fill="#d48c19" stroke="#1a1a1a"/>
+            <rect x="196" y="98" width="12" height="44" fill="#d48c19" stroke="#1a1a1a"/>
+            <rect x="210" y="98" width="12" height="44" fill="#d48c19" stroke="#1a1a1a"/>
+            <rect x="224" y="98" width="12" height="44" fill="#d48c19" stroke="#1a1a1a"/>
+          </g>
+
+          <!-- Control Rods entering from bottom -->
+          <g id="svg-rods">
+            <rect x="186" y="118" width="4" height="36" fill="#23272b" stroke="#cfd4da" stroke-width="0.6"/>
+            <rect x="200" y="118" width="4" height="36" fill="#23272b" stroke="#cfd4da" stroke-width="0.6"/>
+            <rect x="214" y="118" width="4" height="36" fill="#23272b" stroke="#cfd4da" stroke-width="0.6"/>
+            <rect x="228" y="118" width="4" height="36" fill="#23272b" stroke="#cfd4da" stroke-width="0.6"/>
+          </g>
+
+          <!-- Fuel Channel Leak Spray Animation -->
+          <g id="svg-leak-spray" opacity="0">
+            <line x1="254" y1="108" x2="292" y2="96" stroke="#f2d12d" stroke-width="2" stroke-dasharray="3,2"/>
+            <line x1="254" y1="112" x2="295" y2="112" stroke="#efeae0" stroke-width="2" stroke-dasharray="2,2"/>
+            <line x1="254" y1="116" x2="290" y2="128" stroke="#f2d12d" stroke-width="2" stroke-dasharray="3,2"/>
+            <text x="260" y="90" fill="#ff6b6b" font-size="7" font-weight="bold" font-family="monospace">LEAK</text>
+          </g>
+
+          <!-- Recirculation Loop Labels -->
+          <rect x="12" y="140" width="90" height="34" fill="#2a333b" stroke="#6c7a86"/>
+          <text x="18" y="153" fill="#cfd4da" font-size="7" font-family="monospace">RECIRC PUMPS</text>
+          <circle id="svg-recirc-a" cx="34" cy="164" r="5" fill="#2fa34a"/>
+          <text x="42" y="167" fill="#efeae0" font-size="7" font-family="monospace">A</text>
+          <circle id="svg-recirc-b" cx="68" cy="164" r="5" fill="#2fa34a"/>
+          <text x="76" y="167" fill="#efeae0" font-size="7" font-family="monospace">B</text>
+        </svg>
+      </div>
+
+      <!-- 8 Yellow 7-Segment Core Meters -->
+      <div class="grid-4">
+        <div class="meter-card">
+          <div class="meter-title"><span>Water Lvl</span><span class="meter-unit">in TAF</span></div>
+          <div class="seg-display" id="disp-level">+120</div>
+          <div class="meter-bus-tag" id="tag-level">BUS 1E-A</div>
+        </div>
+        <div class="meter-card">
+          <div class="meter-title"><span>Press</span><span class="meter-unit">psi</span></div>
+          <div class="seg-display" id="disp-press">1040</div>
+          <div class="meter-bus-tag" id="tag-press">BUS 1E-A</div>
+        </div>
+        <div class="meter-card">
+          <div class="meter-title"><span>Core Temp</span><span class="meter-unit">deg F</span></div>
+          <div class="seg-display" id="disp-temp">546</div>
+          <div class="meter-bus-tag" id="tag-temp">BUS 1E-B</div>
+        </div>
+        <div class="meter-card">
+          <div class="meter-title"><span>Thermal</span><span class="meter-unit">MWt</span></div>
+          <div class="seg-display" id="disp-mwt">3293</div>
+          <div class="meter-bus-tag" id="tag-mwt">NORM BUS</div>
+        </div>
+        <div class="meter-card">
+          <div class="meter-title"><span>Core Flow</span><span class="meter-unit">%</span></div>
+          <div class="seg-display" id="disp-flow">100.0</div>
+          <div class="meter-bus-tag" id="tag-flow">NORM BUS</div>
+        </div>
+        <div class="meter-card">
+          <div class="meter-title"><span>Rod Notch</span><span class="meter-unit">00-48</span></div>
+          <div class="seg-display" id="disp-rod">32</div>
+          <div class="meter-bus-tag" id="tag-rod">DC VITAL</div>
+        </div>
+        <div class="meter-card">
+          <div class="meter-title"><span>Drywell P</span><span class="meter-unit">psi</span></div>
+          <div class="seg-display" id="disp-dw">1.2</div>
+          <div class="meter-bus-tag" id="tag-dw">BUS 1E-A</div>
+        </div>
+        <div class="meter-card">
+          <div class="meter-title"><span>Supp Temp</span><span class="meter-unit">deg F</span></div>
+          <div class="seg-display" id="disp-supp">95</div>
+          <div class="meter-bus-tag" id="tag-supp">BUS 1E-B</div>
+        </div>
+      </div>
+
+      <!-- Realistic Hardware Keyswitches & Guarded SCRAM -->
+      <div class="grid-3">
+        <!-- Reactor Mode Keyswitch -->
+        <div class="keyswitch-wrap">
+          <span class="ctrl-label">Reactor Mode Key</span>
+          <div class="key-cylinder" id="key-mode" title="Click to rotate Mode keyswitch">
+            <div class="key-blade steel" id="blade-mode" style="transform: rotate(135deg);"></div>
+          </div>
+          <span class="key-pos-label" id="lbl-mode">RUN</span>
+        </div>
+
+        <!-- RPS BYPASS Keyswitch -->
+        <div class="keyswitch-wrap">
+          <span class="ctrl-label">RPS Bypass Key</span>
+          <div class="key-cylinder brass-collar" id="key-rps-bypass" title="Bypass automatic scrams">
+            <div class="key-blade" id="blade-rps" style="transform: rotate(-35deg);"></div>
+          </div>
+          <div class="lamp-row">
+            <span class="lamp" id="lamp-rps-byp"></span>
+            <span class="key-pos-label" id="lbl-rps">NORMAL</span>
+          </div>
+        </div>
+
+        <!-- Manual SCRAM Mushroom under Hinged Lucite Safety Guard -->
+        <div class="keyswitch-wrap">
+          <span class="ctrl-label">Manual SCRAM</span>
+          <div class="scram-guard-box">
+            <button class="scram-mushroom" id="btn-scram">MANUAL<br/>SCRAM</button>
+            <div class="lucite-cover" id="scram-cover" title="Click to flip guard open">FLIP GUARD</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Control Rods & SLCS -->
+      <div class="grid-2">
+        <div class="panel-subbox">
+          <div class="subbox-title"><span>CONTROL ROD DRIVE</span><span>AUTO/MAN</span></div>
+          <div class="grid-3">
+            <button class="hw-btn" id="btn-rod-in">INSERT -1</button>
+            <button class="hw-btn" id="btn-rod-out">WTHDRW +1</button>
+            <button class="hw-btn green" id="btn-scram-reset">RST SCRAM</button>
+          </div>
+        </div>
+        <div class="panel-subbox">
+          <div class="subbox-title"><span>SLCS (BORON INJECT)</span><span>ATWS</span></div>
+          <div class="pos-group" id="sw-slcs">
+            <button class="pos-btn sel" data-val="OFF">STANDBY</button>
+            <button class="pos-btn" data-val="INJECT">INJECT BORON</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary & ECCS Controls -->
+      <div class="panel-subbox">
+        <div class="subbox-title"><span>PRIMARY LOOP &amp; ECCS</span><span>SAFETY SYSTEMS</span></div>
+        <div class="grid-3">
+          <div class="ctrl-block">
+            <span class="ctrl-label">Recirc A</span>
+            <div class="pos-group" id="sw-recirc-a">
+              <button class="pos-btn" data-val="OFF">OFF</button>
+              <button class="pos-btn" data-val="LOW">LO</button>
+              <button class="pos-btn sel-green" data-val="HIGH">HI</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">Recirc B</span>
+            <div class="pos-group" id="sw-recirc-b">
+              <button class="pos-btn" data-val="OFF">OFF</button>
+              <button class="pos-btn" data-val="LOW">LO</button>
+              <button class="pos-btn sel-green" data-val="HIGH">HI</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">Feedwater A/B</span>
+            <div class="pos-group" id="sw-fw">
+              <button class="pos-btn" data-val="OFF">OFF</button>
+              <button class="pos-btn sel-green" data-val="AUTO">AUTO</button>
+              <button class="pos-btn" data-val="RUN">RUN</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">MSIV Isolation</span>
+            <div class="pos-group" id="sw-msiv">
+              <button class="pos-btn sel-green" data-val="OPEN">OPEN</button>
+              <button class="pos-btn" data-val="CLOSED">ISOL</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">Turbine Trip</span>
+            <div class="pos-group" id="sw-turb">
+              <button class="pos-btn sel-green" data-val="RUN">RUN</button>
+              <button class="pos-btn" data-val="TRIP">TRIP</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">ADS Relief Valves</span>
+            <div class="pos-group" id="sw-ads">
+              <button class="pos-btn sel" data-val="AUTO">AUTO</button>
+              <button class="pos-btn" data-val="OPEN">OPEN</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">HPCI Injection</span>
+            <div class="pos-group" id="sw-hpci">
+              <button class="pos-btn sel" data-val="STBY">STBY</button>
+              <button class="pos-btn" data-val="RUN">RUN</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">RCIC Cooling</span>
+            <div class="pos-group" id="sw-rcic">
+              <button class="pos-btn sel" data-val="STBY">STBY</button>
+              <button class="pos-btn" data-val="RUN">RUN</button>
+            </div>
+          </div>
+          <div class="ctrl-block">
+            <span class="ctrl-label">RHR / LPCI</span>
+            <div class="pos-group" id="sw-rhr">
+              <button class="pos-btn sel" data-val="OFF">OFF</button>
+              <button class="pos-btn" data-val="LPCI">LPCI</button>
+              <button class="pos-btn" data-val="COOL">COOL</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- (C) RIGHT PANEL: TIMED DOT-MATRIX PRINTER & US LANDLINE PHONE -->
+    <section class="panel panel-right">
+      <!-- Timed Dot-Matrix Printer -->
+      <div class="printer-housing">
+        <div class="printer-top">
+          <span>DOT-MATRIX EVENT PRINTER — LPT1</span>
+          <span class="lamp-row"><span class="lamp on-green" id="lamp-printer"></span><span id="txt-printer-q">Q:0</span></span>
+        </div>
+        <div class="paper-well" id="printer-paper"></div>
+        <div class="grid-4">
+          <button class="hw-btn" id="btn-prt-ff">FORM FEED</button>
+          <button class="hw-btn" id="btn-prt-status">STATUS RPT</button>
+          <button class="hw-btn" id="btn-prt-scram">SCRAM RPT</button>
+          <button class="hw-btn" id="btn-prt-clear">TEAR/CLR</button>
+        </div>
+      </div>
+
+      <!-- US Landline Telephone (DC/PBX vital) -->
+      <div class="phone-housing dc-vital-keep-lit">
+        <div class="panel-header" style="padding: 3px 6px;">
+          <span>STATION LANDLINE (US PBX)</span>
+          <span class="lamp-row"><span class="lamp" id="lamp-phone"></span><span id="txt-phone-line">IDLE</span></span>
+        </div>
+        <div class="phone-display" id="phone-display">ON HOOK — LIFT HANDSET TO DIAL<br/>DIR: 101 LOAD | 202 SUPT | 303 ELEC | 404 I&amp;C</div>
+        <div class="phone-actions" id="phone-actions"></div>
+        <button class="handset-btn" id="btn-handset">PICK UP HANDSET</button>
+        <div class="keypad" id="dtmf-keypad">
+          <button class="dtmf-key" data-k="1">1</button>
+          <button class="dtmf-key" data-k="2">2</button>
+          <button class="dtmf-key" data-k="3">3</button>
+          <button class="dtmf-key" data-k="4">4</button>
+          <button class="dtmf-key" data-k="5">5</button>
+          <button class="dtmf-key" data-k="6">6</button>
+          <button class="dtmf-key" data-k="7">7</button>
+          <button class="dtmf-key" data-k="8">8</button>
+          <button class="dtmf-key" data-k="9">9</button>
+          <button class="dtmf-key" data-k="*">*</button>
+          <button class="dtmf-key" data-k="0">0</button>
+          <button class="dtmf-key" data-k="#">#</button>
+        </div>
+        <div class="directory-card">
+          <strong>STATION DIRECTORY (PBX / DC BACKUP)</strong><br/>
+          101 : GRID LOAD OPERATOR (Dispatch)<br/>
+          202 : SHIFT MANAGER / SUPT.<br/>
+          303 : ELECTRICAL MAINT (EDG / 500kV)<br/>
+          404 : I&amp;C / SENSOR CALIBRATION<br/>
+          505 : EMERGENCY DIRECTOR
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 4. INSTRUCTOR & MALFUNCTION DRAWER -->
+  <aside id="malfunction-drawer">
+    <div class="panel-header">
+      <span>INSTRUCTOR &amp; MALFUNCTION DRAWER</span>
+      <button class="hdr-btn" id="btn-malf-close" style="padding:2px 6px;">X</button>
+    </div>
+    <div class="panel-subbox">
+      <div class="subbox-title"><span>DESIGN-BASIS EVENTS (DBE)</span><span>NORMAL/ABNORMAL</span></div>
+      <button class="malf-btn" data-malf="adverseRod"><span>Adverse Rod Change (Outward Drift)</span><span class="malf-tag">DBE</span></button>
+      <button class="malf-btn" data-malf="fuelLeak"><span>Fuel Channel Leak (Small/Med)</span><span class="malf-tag">DBE</span></button>
+      <button class="malf-btn" data-malf="loop"><span>Loss of Offsite Power (LOOP)</span><span class="malf-tag">DBE</span></button>
+      <button class="malf-btn" data-malf="turbTrip"><span>Turbine Trip / Load Rejection</span><span class="malf-tag">DBE</span></button>
+      <button class="malf-btn" data-malf="fwTrip"><span>Main Feedwater Pump Trip</span><span class="malf-tag">DBE</span></button>
+      <button class="malf-btn" data-malf="sensorFault"><span>Instrument Channel Fault ("Err")</span><span class="malf-tag">DBE</span></button>
+      <button class="malf-btn" data-malf="msivClose"><span>MSIV Inadvertent Closure</span><span class="malf-tag">DBE</span></button>
+      <button class="malf-btn" data-malf="recircTrip"><span>Recirculation Pump A Trip</span><span class="malf-tag">DBE</span></button>
+    </div>
+    <div class="panel-subbox">
+      <div class="subbox-title"><span>BEYOND DESIGN-BASIS (BDBE)</span><span>SEVERE</span></div>
+      <button class="malf-btn" data-malf="earthquake"><span>Major Earthquake (Seismic Shock)</span><span class="malf-tag">BDBE</span></button>
+      <button class="malf-btn" data-malf="sbo"><span>Station Blackout (LOOP + EDGs Fail)</span><span class="malf-tag">BDBE</span></button>
+      <button class="malf-btn" data-malf="atws"><span>ATWS — Failure to Scram</span><span class="malf-tag">BDBE</span></button>
+      <button class="malf-btn" data-malf="largeLoca"><span>Large-Break Fuel Chnl / Recirc LOCA</span><span class="malf-tag">BDBE</span></button>
+      <button class="malf-btn" data-malf="rodEject"><span>Control Rod Ejection Transient</span><span class="malf-tag">BDBE</span></button>
+      <button class="malf-btn" data-malf="rhrFail"><span>RHR / Supp Pool Cooling Failure</span><span class="malf-tag">BDBE</span></button>
+    </div>
+    <div class="grid-2">
+      <button class="hw-btn green" id="btn-clear-faults">CLEAR ALL FAULTS</button>
+      <button class="hw-btn" id="btn-clear-err">RECALIBRATE ERR</button>
+    </div>
+  </aside>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =====================================================================
+     POPULATE 50 STARS ON FLAT SVG US FLAG (9 alternating rows of 6 and 5)
+     ===================================================================== */
+  (function buildFlagStars() {
+    const g = document.getElementById('us-flag-stars');
+    const ns = 'http://www.w3.org/2000/svg';
+    const makeStar = (cx, cy, r) => {
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const angle = (Math.PI / 5) * i - Math.PI / 2;
+        const rad = i % 2 === 0 ? r : r * 0.4;
+        pts.push(`${(cx + rad * Math.cos(angle)).toFixed(2)},${(cy + rad * Math.sin(angle)).toFixed(2)}`);
+      }
+      const p = document.createElementNS(ns, 'polygon');
+      p.setAttribute('points', pts.join(' '));
+      return p;
+    };
+    for (let row = 0; row < 9; row++) {
+      const count = row % 2 === 0 ? 6 : 5;
+      const y = 5.4 + row * 5.38;
+      const xStart = row % 2 === 0 ? 6.33 : 12.66;
+      for (let col = 0; col < count; col++) {
+        g.appendChild(makeStar(xStart + col * 12.66, y, 2.1));
+      }
+    }
+  })();
+
+  /* =====================================================================
+     SIMULATION STATE
+     ===================================================================== */
+  const MODES = ['SHUTDOWN', 'REFUEL', 'STARTUP', 'RUN'];
+  const state = {
+    simTimeSec: 0,
+    useRealClock: true,
+    // Core Physics (100% Full Power steady-state equilibrium)
+    aprm: 100.0,
+    level: 120.0,       // inches relative to TAF (0 = TAF)
+    press: 1040.0,      // psi
+    temp: 546.0,        // deg F
+    flow: 100.0,        // %
+    rodNotch: 32,       // 00..48
+    dwPress: 1.2,       // psi
+    suppTemp: 95.0,     // deg F
+    boronPpm: 0,
+    scrammed: false,
+    scramReason: '',
+    scramGuardOpen: false,
+    modeIdx: 3,         // RUN
+    rpsBypass: false,
+    slcs: 'OFF',
+    recircA: 'HIGH',
+    recircB: 'HIGH',
+    fw: 'AUTO',
+    msiv: 'OPEN',
+    turb: 'RUN',
+    ads: 'AUTO',
+    hpci: 'STBY',
+    rcic: 'STBY',
+    rhr: 'OFF',
+
+    // Electrical & Emergency
+    gridAvail: true,
+    gridTie: 'CLOSED',
+    mainGen: 'CLOSED',
+    busTie: 'OPEN',
+    feedEA: 'NORM',
+    feedEB: 'NORM',
+    edgAMode: 'AUTO',
+    edgBMode: 'AUTO',
+    edgAState: 'STBY',  // STBY, CRANK, RUN, FAIL
+    edgBState: 'STBY',
+    edgACrank: 0,
+    edgBCrank: 0,
+    roomLights: 'ON',
+    dcBatt: 'ON',
+    normBusOn: true,
+    busEAOn: true,
+    busEBOn: true,
+    dcVitalOn: true,
+
+    // Faults / Events
+    faults: {
+      adverseRod: false,
+      fuelLeak: false,
+      loop: false,
+      turbTrip: false,
+      fwTrip: false,
+      sensorFault: false,
+      msivClose: false,
+      recircTrip: false,
+      earthquake: false,
+      sbo: false,
+      atws: false,
+      largeLoca: false,
+      rodEject: false,
+      rhrFail: false
+    },
+    seismicTimer: 0,
+    sensorErr: {
+      aprm: false, level: false, press: false, temp: false,
+      mwt: false, flow: false, rod: false, dw: false, supp: false,
+      busKv: false, gridHz: false, edgHz: false, dcV: false
+    },
+
+    // Alarms & Annunciators
+    annActive: {},
+    annAcked: {},
+    hornSilenced: false,
+    audioEnabled: false,
+
+    // Printer Anti-Stacking
+    activeConditions: new Set(),
+    printQueue: [],
+    lastStatusPrintSec: 0,
+    scramHistory: [],
+
+    // Phone
+    offHook: false,
+    incomingCall: false,
+    dialBuffer: '',
+    connectedExt: null
+  };
+
+  /* =====================================================================
+     WEB AUDIO API ENGINE (EXACT US TONES & 1.5s D#-F TAF ALARM)
+     ===================================================================== */
+  let audioCtx = null;
+  let dialToneNodes = [];
+  let ringInterval = null;
+  let tafTimer = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playClick(freq = 900, dur = 0.03, vol = 0.08) {
+    if (!state.audioEnabled) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  }
+
+  function playPrinterBurst() {
+    if (!state.audioEnabled || !audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1400, audioCtx.currentTime);
+    g.gain.setValueAtTime(0.012, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.045);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.045);
+  }
+
+  // REQUIRED TAF ALARM: 1.5-second D#5 (622.25 Hz) to F5 (698.46 Hz) rising tone
+  function playTafRisingTone() {
+    if (!state.audioEnabled || state.hornSilenced) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(622.25, now); // D#5
+    osc.frequency.linearRampToValueAtTime(698.46, now + 1.5); // F5 over 1.5s
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.05);
+    g.gain.setValueAtTime(0.11, now + 1.42);
+    g.gain.linearRampToValueAtTime(0.001, now + 1.5);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 1.52);
+  }
+
+  function playDualTone(f1, f2, dur = 0.14, vol = 0.07) {
+    if (!state.audioEnabled) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const o1 = audioCtx.createOscillator();
+    const o2 = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o1.frequency.value = f1; o2.frequency.value = f2;
+    g.gain.setValueAtTime(vol, now);
+    o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+    o1.start(now); o2.start(now);
+    if (dur > 0) {
+      o1.stop(now + dur); o2.stop(now + dur);
+    } else {
+      dialToneNodes.push(o1, o2, g);
+    }
+  }
+
+  function stopDialTone() {
+    dialToneNodes.forEach(n => { try { n.stop && n.stop(); n.disconnect && n.disconnect(); } catch (e) {} });
+    dialToneNodes = [];
+  }
+
+  function startUsDialTone() {
+    stopDialTone();
+    if (state.audioEnabled) playDualTone(350, 440, 0, 0.045);
+  }
+
+  const DTMF_MAP = {
+    '1': [697, 1209], '2': [697, 1336], '3': [697, 1477],
+    '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
+    '7': [852, 1209], '8': [852, 1336], '9': [852, 1477],
+    '*': [941, 1209], '0': [941, 1336], '#': [941, 1477]
+  };
+
+  /* =====================================================================
+     TIME HELPER
+     ===================================================================== */
+  function getTimestamp() {
+    if (state.useRealClock) {
+      const d = new Date();
+      return d.toTimeString().slice(0, 8);
+    }
+    const s = Math.floor(state.simTimeSec) % 86400;
+    const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  }
+
+  /* =====================================================================
+     TIMED DOT-MATRIX PRINTER (STRICT DEDUPLICATION / ANTI-STACKING)
+     ===================================================================== */
+  function queuePrint(text, cls = '') {
+    state.printQueue.push({ text, cls });
+    document.getElementById('txt-printer-q').textContent = `Q:${state.printQueue.length}`;
+  }
+
+  function logEventTransition(condKey, isActive, activeMsg, clearMsg, cls = '') {
+    const wasActive = state.activeConditions.has(condKey);
+    if (isActive && !wasActive) {
+      state.activeConditions.add(condKey);
+      queuePrint(`[${getTimestamp()}] ALM  ${activeMsg}`, cls);
+    } else if (!isActive && wasActive) {
+      state.activeConditions.delete(condKey);
+      queuePrint(`[${getTimestamp()}] CLR  ${clearMsg}`, '');
+    }
+  }
+
+  function printScramReport(reason) {
+    const ts = getTimestamp();
+    const lines = [
+      '========================================',
+      `*** SCRAM REPORT  ${ts}  UNIT 1 ***`,
+      `TRIGGER: ${reason}`,
+      `APRM   : ${state.aprm.toFixed(1)}%   LVL: ${state.level.toFixed(0)} IN TAF`,
+      `PRESS  : ${state.press.toFixed(0)} PSI  TEMP: ${state.temp.toFixed(0)} F`,
+      `RODS   : NOTCH ${String(state.rodNotch).padStart(2, '0')}  RPS BYP: ${state.rpsBypass ? 'YES' : 'NO'}`,
+      `BUS 1E : ${state.busEAOn ? 'ENERGIZED' : 'DEAD'}   DC: ${state.dcVitalOn ? 'ON' : 'OFF'}`,
+      '========================================'
+    ];
+    state.scramHistory.push({ ts, reason });
+    lines.forEach(l => queuePrint(l, 'scram'));
+  }
+
+  // Process print queue at ~450ms per line
+  setInterval(() => {
+    const lamp = document.getElementById('lamp-printer');
+    if (state.printQueue.length > 0) {
+      const item = state.printQueue.shift();
+      const well = document.getElementById('printer-paper');
+      const div = document.createElement('div');
+      div.className = `paper-line ${item.cls}`;
+      div.textContent = item.text;
+      well.appendChild(div);
+      well.scrollTop = well.scrollHeight;
+      lamp.className = 'lamp on-amber';
+      playPrinterBurst();
+      document.getElementById('txt-printer-q').textContent = `Q:${state.printQueue.length}`;
+    } else {
+      lamp.className = 'lamp on-green';
+    }
+  }, 450);
+
+  /* =====================================================================
+     ELECTRICAL & SCRAM LOGIC
+     ===================================================================== */
+  function executeScram(reason) {
+    if (state.faults.atws) {
+      logEventTransition('atws_block', true, 'ATWS: HYDRAULIC SCRAM FAILED TO INSERT!', 'ATWS CLEARED', 'scram');
+      return;
+    }
+    if (!state.scrammed) {
+      state.scrammed = true;
+      state.scramReason = reason;
+      state.rodNotch = 0;
+      playClick(160, 0.25, 0.16);
+      printScramReport(reason);
+      triggerIncomingCall('101', 'LOAD OPERATOR: Unit 1 scram received. Report status & MW recovery.');
+    }
+  }
+
+  function updateElectrical() {
+    state.gridAvail = !state.faults.loop && !state.faults.sbo;
+    state.dcVitalOn = state.dcBatt === 'ON';
+    state.normBusOn = (state.gridAvail && state.gridTie !== 'OPEN') || (state.mainGen === 'CLOSED' && state.turb === 'RUN' && state.aprm > 15);
+
+    // EDG A crank & state
+    if (state.faults.sbo) {
+      state.edgAState = 'FAIL';
+      state.edgBState = 'FAIL';
+    } else {
+      if (state.edgAMode === 'OFF') { state.edgAState = 'STBY'; state.edgACrank = 0; }
+      else if (!state.normBusOn && state.edgAMode === 'AUTO' && state.edgAState === 'STBY') {
+        state.edgAState = 'CRANK'; state.edgACrank = 4.0;
+      }
+      if (state.edgAState === 'CRANK') {
+        state.edgACrank -= 0.2;
+        if (state.edgACrank <= 0) state.edgAState = 'RUN';
+      }
+
+      if (state.edgBMode === 'OFF') { state.edgBState = 'STBY'; state.edgBCrank = 0; }
+      else if (!state.normBusOn && state.edgBMode === 'AUTO' && state.edgBState === 'STBY') {
+        state.edgBState = 'CRANK'; state.edgBCrank = 4.0;
+      }
+      if (state.edgBState === 'CRANK') {
+        state.edgBCrank -= 0.2;
+        if (state.edgBCrank <= 0) state.edgBState = 'RUN';
+      }
+    }
+
+    // Bus 1E-A / 1E-B energization
+    let ea = false;
+    let eb = false;
+    if (state.feedEA === 'NORM' && state.normBusOn) ea = true;
+    if (state.feedEA === 'EDG' && state.edgAState === 'RUN') ea = true;
+    if (state.normBusOn === false && state.feedEA === 'NORM' && state.edgAState === 'RUN') ea = true; // auto transfer
+
+    if (state.feedEB === 'NORM' && state.normBusOn) eb = true;
+    if (state.feedEB === 'EDG' && state.edgBState === 'RUN') eb = true;
+    if (state.normBusOn === false && state.feedEB === 'NORM' && state.edgBState === 'RUN') eb = true;
+
+    if (state.busTie === 'TIE') {
+      if (ea || eb) { ea = true; eb = true; }
+    }
+    state.busEAOn = ea;
+    state.busEBOn = eb;
+
+    // Room blackout visual responsiveness
+    const room = document.getElementById('room');
+    const lightsOut = !state.busEAOn || state.roomLights === 'OFF';
+    room.classList.toggle('emerg-bus-dead', lightsOut);
+  }
+
+  /* =====================================================================
+     MAIN 200ms PHYSICS LOOP
+     ===================================================================== */
+  function physicsTick() {
+    state.simTimeSec += 0.2;
+    updateElectrical();
+
+    // Adverse rod drift / rod ejection
+    if (state.faults.adverseRod && state.rodNotch < 48 && Math.random() < 0.18) {
+      state.rodNotch = Math.min(48, state.rodNotch + 1);
+    }
+    if (state.faults.rodEject) {
+      state.rodNotch = 48;
+      state.aprm = Math.min(138, state.aprm + 6.5);
+    }
+
+    // Boron injection
+    if (state.slcs === 'INJECT' && state.dcVitalOn) {
+      state.boronPpm = Math.min(600, state.boronPpm + 10);
+    }
+
+    // Flow calculation
+    const rA = (state.recircA === 'HIGH' && !state.faults.recircTrip && state.normBusOn) ? 50 : (state.recircA === 'LOW' && !state.faults.recircTrip && state.normBusOn ? 25 : 0);
+    const rB = (state.recircB === 'HIGH' && state.normBusOn) ? 50 : (state.recircB === 'LOW' && state.normBusOn ? 25 : 0);
+    const targetFlow = Math.max(8, rA + rB);
+    state.flow += (targetFlow - state.flow) * 0.2;
+
+    // Target APRM power from rods, mode, flow, boron
+    let targetPower = 0.05;
+    if (!state.scrammed && state.modeIdx >= 2) {
+      targetPower = (state.rodNotch / 32) * 100 * (0.55 + 0.45 * (state.flow / 100));
+      targetPower *= Math.max(0.02, 1 - state.boronPpm / 450);
+    }
+    if (state.faults.rodEject) targetPower = Math.max(targetPower, 132);
+    state.aprm += (targetPower - state.aprm) * 0.12;
+    state.aprm = Math.max(0, Math.min(150, state.aprm));
+
+    // Coolant Level balance (relative to TAF 0)
+    const steamOut = state.msiv === 'OPEN' ? (state.aprm / 100) * 1.4 : 0.12;
+    let leakOut = 0;
+    if (state.faults.fuelLeak) leakOut += 2.1;
+    if (state.faults.largeLoca) leakOut += 5.4;
+
+    let makeup = 0;
+    if (state.fw !== 'OFF' && !state.faults.fwTrip && state.normBusOn) {
+      makeup += state.fw === 'RUN' ? 2.4 : (state.level < 120 ? Math.min(2.6, (120 - state.level) * 0.08 + steamOut) : steamOut * 0.9);
+    }
+    if (state.hpci === 'RUN' && state.dcVitalOn) makeup += 3.0;
+    if (state.rcic === 'RUN' && state.dcVitalOn) makeup += 1.6;
+    if (state.rhr === 'LPCI' && state.busEAOn && state.press < 450) makeup += 4.2;
+
+    state.level += (makeup - steamOut - leakOut) * 0.2;
+    state.level = Math.max(-110, Math.min(180, state.level));
+
+    // Pressure & Temperature
+    let targetPress = 1040;
+    if (state.msiv === 'CLOSED') targetPress = 1040 + state.aprm * 1.8;
+    else if (state.faults.largeLoca) targetPress = 280;
+    else if (state.ads === 'OPEN') targetPress = 220;
+    else targetPress = Math.max(120, 620 + state.aprm * 4.2);
+    if (state.faults.turbTrip && state.turb === 'RUN') state.turb = 'TRIP';
+    state.press += (targetPress - state.press) * 0.08;
+
+    const targetTemp = Math.max(110, 320 + state.aprm * 2.26 + (state.level < 0 ? Math.abs(state.level) * 6 : 0));
+    state.temp += (targetTemp - state.temp) * 0.1;
+
+    // Drywell & Suppression Pool
+    const targetDw = (state.faults.fuelLeak ? 14 : 1.2) + (state.faults.largeLoca ? 28 : 0);
+    state.dwPress += (targetDw - state.dwPress) * 0.06;
+    if (state.faults.rhrFail || state.faults.fuelLeak || state.faults.largeLoca) {
+      state.suppTemp = Math.min(220, state.suppTemp + 0.18);
+    } else if (state.rhr === 'COOL' && state.busEBOn) {
+      state.suppTemp = Math.max(85, state.suppTemp - 0.35);
+    } else {
+      state.suppTemp += (95 - state.suppTemp) * 0.04;
+    }
+
+    // Earthquake visual & effects
+    const room = document.getElementById('room');
+    if (state.faults.earthquake) {
+      room.classList.add('shaking');
+      if (state.seismicTimer <= 0) state.seismicTimer = 6;
+      state.seismicTimer -= 0.2;
+      if (state.seismicTimer <= 0) state.faults.earthquake = false;
+    } else {
+      room.classList.remove('shaking');
+    }
+
+    // Auto RPS Trips (only if NOT bypassed)
+    if (!state.rpsBypass && !state.scrammed) {
+      if (state.aprm >= 118) executeScram('APRM HIGH FLUX >= 118%');
+      else if (state.level <= -5) executeScram('REACTOR WATER LEVEL <= -5 IN TAF');
+      else if (state.faults.earthquake) executeScram('SEISMIC EVENT TRIP');
+      else if (state.msiv === 'CLOSED' && state.aprm > 20) executeScram('MSIV ISOLATION');
+      else if (state.press >= 1150) executeScram('HIGH REACTOR PRESSURE');
+    }
+
+    // Sensor Err Flags
+    const errActive = state.faults.sensorFault;
+    state.sensorErr.flow = errActive || (state.faults.fuelLeak && state.dwPress > 10);
+    state.sensorErr.dw = errActive;
+    state.sensorErr.aprm = errActive && Math.random() < 0.5 ? state.sensorErr.aprm : errActive;
+
+    // Periodic printer status line every 25s
+    if (state.simTimeSec - state.lastStatusPrintSec >= 25) {
+      state.lastStatusPrintSec = state.simTimeSec;
+      queuePrint(`[${getTimestamp()}] STAT APRM=${state.aprm.toFixed(1)}% LVL=${state.level.toFixed(0)}" P=${state.press.toFixed(0)}psi 1E=${state.busEAOn ? 'OK' : 'DEAD'}`);
+    }
+
+    evaluateAnnunciators();
+    renderUI();
+  }
+
+  /* =====================================================================
+     ANNUNCIATOR EVALUATION & DEDUPLICATED LOGGING
+     ===================================================================== */
+  function setAnn(id, active, color, logMsg, clrMsg) {
+    const prev = !!state.annActive[id];
+    state.annActive[id] = active ? color : null;
+    if (active && !prev) {
+      state.annAcked[id] = false;
+      state.hornSilenced = false;
+    }
+    if (logMsg) logEventTransition(`ann_${id}`, active, logMsg, clrMsg, color === 'red' ? 'scram' : 'warn');
+  }
+
+  function evaluateAnnunciators() {
+    setAnn('taf', state.level < 0, 'red', 'WATER LEVEL BELOW TAF (1.5s D#-F ALARM)', 'WATER LEVEL ABOVE TAF');
+    setAnn('aprm', state.aprm >= 110, 'red', 'APRM HIGH NEUTRON FLUX', 'APRM FLUX NORMAL');
+    setAnn('scram', state.scrammed, 'red', 'REACTOR SCRAM ACTIVE', 'REACTOR SCRAM RESET');
+    setAnn('rps-byp', state.rpsBypass, 'amber', 'RPS BYPASS KEYSWITCH ACTIVE', 'RPS NORMAL');
+    setAnn('seismic', state.faults.earthquake, 'red', 'SEISMIC ACCELERATION EVENT', 'SEISMIC EVENT CLEARED');
+    setAnn('leak', state.faults.fuelLeak || state.faults.largeLoca, 'red', 'FUEL CHANNEL / DRYWELL LEAK', 'LEAK ISOLATED');
+    setAnn('loop', !state.gridAvail, 'amber', 'LOSS OF 500kV OFFSITE POWER', '500kV OFFSITE POWER RESTORED');
+    setAnn('bus-dead', !state.busEAOn, 'red', 'EMERGENCY BUS 1E-A DE-ENERGIZED', 'EMERGENCY BUS 1E-A ENERGIZED');
+    setAnn('edg-a', state.edgAState === 'RUN' || state.edgAState === 'FAIL', state.edgAState === 'FAIL' ? 'red' : 'white', 'EDG-1A ' + state.edgAState, 'EDG-1A STANDBY');
+    setAnn('edg-b', state.edgBState === 'RUN' || state.edgBState === 'FAIL', state.edgBState === 'FAIL' ? 'red' : 'white', 'EDG-1B ' + state.edgBState, 'EDG-1B STANDBY');
+    setAnn('msiv', state.msiv === 'CLOSED', 'amber', 'MSIV ISOLATED', 'MSIV OPEN');
+    setAnn('sensor', Object.values(state.sensorErr).some(Boolean), 'amber', 'INSTRUMENT CHANNEL ERR FAULT', 'SENSORS RECALIBRATED');
+    setAnn('atws', state.faults.atws || state.faults.adverseRod, 'red', 'ATWS / ADVERSE ROD DRIFT', 'ATWS / ROD DRIFT CLEARED');
+    setAnn('hpci', state.hpci === 'RUN', 'white', 'HPCI INJECTION ACTIVE', 'HPCI STANDBY');
+    setAnn('slcs', state.slcs === 'INJECT', 'amber', 'SLCS BORON INJECTION ACTIVE', 'SLCS STANDBY');
+    setAnn('supp', state.suppTemp >= 120, 'amber', 'SUPPRESSION POOL TEMP HIGH', 'SUPPRESSION POOL TEMP NORMAL');
+    setAnn('phone', state.incomingCall, 'white', null, null);
+    setAnn('turb', state.turb === 'TRIP', 'amber', 'MAIN TURBINE TRIPPED', 'MAIN TURBINE ONLINE');
+  }
+
+  // Repeat 1.5s D#-F TAF alarm while Level < 0 and not silenced
+  tafTimer = setInterval(() => {
+    if (state.level < 0 && state.audioEnabled && !state.hornSilenced) {
+      playTafRisingTone();
+    }
+  }, 2400);
+
+  /* =====================================================================
+     RENDER UI
+     ===================================================================== */
+  function setMeter(id, tagId, text, busOn, isErr) {
+    const el = document.getElementById(id);
+    const tag = document.getElementById(tagId);
+    if (!busOn) {
+      el.classList.add('bus-off');
+      el.classList.remove('is-err');
+      el.textContent = '';
+      if (tag) tag.classList.add('bus-dead-tag');
+    } else if (isErr) {
+      el.classList.remove('bus-off');
+      el.classList.add('is-err');
+      el.textContent = 'Err';
+      if (tag) tag.classList.remove('bus-dead-tag');
+    } else {
+      el.classList.remove('bus-off', 'is-err');
+      el.textContent = text;
+      if (tag) tag.classList.remove('bus-dead-tag');
+    }
+  }
+
+  function renderUI() {
+    document.getElementById('station-clock').textContent = getTimestamp();
+
+    // Inline APRM (strictly percentage only)
+    const aprmEl = document.getElementById('disp-aprm');
+    if (!state.busEAOn) {
+      aprmEl.classList.add('bus-off'); aprmEl.classList.remove('is-err'); aprmEl.textContent = '';
+    } else if (state.sensorErr.aprm) {
+      aprmEl.classList.remove('bus-off'); aprmEl.classList.add('is-err'); aprmEl.textContent = 'Err';
+    } else {
+      aprmEl.classList.remove('bus-off', 'is-err'); aprmEl.textContent = `${state.aprm.toFixed(1)}%`;
+    }
+
+    // Electrical Meters
+    setMeter('disp-bus-kv', 'tag-bus-kv', state.busEAOn ? '4.16' : '0.00', state.busEAOn, state.sensorErr.busKv);
+    setMeter('disp-grid-hz', 'tag-grid-hz', state.gridAvail ? '60.0' : '0.0', state.normBusOn, state.sensorErr.gridHz);
+    setMeter('disp-edg-hz', 'tag-edg-hz', (state.edgAState === 'RUN' || state.edgBState === 'RUN') ? '60.0' : '0.0', state.busEBOn, state.sensorErr.edgHz);
+    setMeter('disp-dc-v', 'tag-dc-v', state.dcVitalOn ? '125.0' : '0.0', state.dcVitalOn, state.sensorErr.dcV);
+
+    // Core Meters
+    const lvlStr = (state.level >= 0 ? '+' : '') + state.level.toFixed(0);
+    setMeter('disp-level', 'tag-level', lvlStr, state.busEAOn, state.sensorErr.level);
+    setMeter('disp-press', 'tag-press', state.press.toFixed(0), state.busEAOn, state.sensorErr.press);
+    setMeter('disp-temp', 'tag-temp', state.temp.toFixed(0), state.busEBOn, state.sensorErr.temp);
+    setMeter('disp-mwt', 'tag-mwt', (state.aprm * 32.93).toFixed(0), state.normBusOn, state.sensorErr.mwt);
+    setMeter('disp-flow', 'tag-flow', state.flow.toFixed(1), state.normBusOn, state.sensorErr.flow);
+    setMeter('disp-rod', 'tag-rod', String(state.rodNotch).padStart(2, '0'), state.dcVitalOn, state.sensorErr.rod);
+    setMeter('disp-dw', 'tag-dw', state.dwPress.toFixed(1), state.busEAOn, state.sensorErr.dw);
+    setMeter('disp-supp', 'tag-supp', state.suppTemp.toFixed(0), state.busEBOn, state.sensorErr.supp);
+
+    // Annunciators
+    Object.keys(state.annActive).forEach(k => {
+      const tile = document.getElementById('ann-' + k);
+      if (!tile) return;
+      const color = state.annActive[k];
+      tile.className = 'ann-tile';
+      if (color) {
+        tile.classList.add(state.annAcked[k] ? `lit-${color}` : `flash-${color}`);
+      }
+    });
+
+    // EDG lamps
+    const lA = document.getElementById('lamp-edg-a');
+    const lB = document.getElementById('lamp-edg-b');
+    lA.className = 'lamp ' + (state.edgAState === 'RUN' ? 'on-green' : state.edgAState === 'FAIL' ? 'on-red' : state.edgAState === 'CRANK' ? 'on-amber' : '');
+    lB.className = 'lamp ' + (state.edgBState === 'RUN' ? 'on-green' : state.edgBState === 'FAIL' ? 'on-red' : state.edgBState === 'CRANK' ? 'on-amber' : '');
+    document.getElementById('txt-edg-a').textContent = state.edgAState === 'CRANK' ? `CRANK ${state.edgACrank.toFixed(1)}s` : state.edgAState;
+    document.getElementById('txt-edg-b').textContent = state.edgBState === 'CRANK' ? `CRANK ${state.edgBCrank.toFixed(1)}s` : state.edgBState;
+
+    // Electrical SVG Mimic
+    document.getElementById('el-grid-line').setAttribute('stroke', state.gridAvail ? '#2fa34a' : '#404850');
+    document.getElementById('el-norm-bus').setAttribute('stroke', state.normBusOn ? '#2fa34a' : '#404850');
+    document.getElementById('el-bus-ea').setAttribute('fill', state.busEAOn ? '#2fa34a' : '#2c3136');
+    document.getElementById('el-bus-eb').setAttribute('fill', state.busEBOn ? '#2fa34a' : '#2c3136');
+    document.getElementById('el-bus-dc').setAttribute('fill', state.dcVitalOn ? '#3a86ff' : '#2c3136');
+    document.getElementById('el-edga-dot').setAttribute('fill', state.edgAState === 'RUN' ? '#2fa34a' : state.edgAState === 'FAIL' ? '#d92b2b' : '#404850');
+    document.getElementById('el-edgb-dot').setAttribute('fill', state.edgBState === 'RUN' ? '#2fa34a' : state.edgBState === 'FAIL' ? '#d92b2b' : '#404850');
+
+    // Vessel SVG Mimic
+    const waterY = Math.max(32, Math.min(145, 98 - state.level * 0.34));
+    document.getElementById('svg-water').setAttribute('y', waterY);
+    document.getElementById('svg-water').setAttribute('height', Math.max(0, 155 - waterY));
+    const rodY = 142 - (state.rodNotch / 48) * 32;
+    document.querySelectorAll('#svg-rods rect').forEach(r => r.setAttribute('y', rodY));
+    const bundleColor = state.level < 0 ? '#e03e2d' : (state.aprm > 105 ? '#f2781d' : '#d48c19');
+    document.querySelectorAll('#svg-fuel-bundles rect').forEach(r => r.setAttribute('fill', bundleColor));
+    document.getElementById('svg-msiv-flag').setAttribute('fill', state.msiv === 'OPEN' ? '#2fa34a' : '#b8232c');
+    document.getElementById('svg-leak-spray').setAttribute('opacity', (state.faults.fuelLeak || state.faults.largeLoca) ? '1' : '0');
+    document.getElementById('svg-supp-txt').textContent = `${state.suppTemp.toFixed(0)} F`;
+    document.getElementById('svg-recirc-a').setAttribute('fill', (state.recircA !== 'OFF' && !state.faults.recircTrip && state.normBusOn) ? '#2fa34a' : '#404850');
+    document.getElementById('svg-recirc-b').setAttribute('fill', (state.recircB !== 'OFF' && state.normBusOn) ? '#2fa34a' : '#404850');
+
+    // Status Strip
+    const activeCount = Object.values(state.annActive).filter(Boolean).length;
+    document.getElementById('status-mode-text').textContent =
+      `UNIT 1: ${state.scrammed ? 'SCRAMMED' : MODES[state.modeIdx]} | RPS: ${state.rpsBypass ? 'BYPASSED' : 'NORMAL'} | BUS 1E-A: ${state.busEAOn ? 'ENERGIZED' : 'DEAD'} | DC VITAL: ${state.dcVitalOn ? 'ON' : 'OFF'}`;
+    document.getElementById('status-alarm-text').textContent = activeCount > 0 ? `ALARMS ACTIVE: ${activeCount}` : 'ALARMS: CLEAR';
+
+    // Update malfunction button highlights
+    document.querySelectorAll('.malf-btn').forEach(b => {
+      const k = b.dataset.malf;
+      b.classList.toggle('active-fault', !!state.faults[k]);
+    });
+  }
+
+  /* =====================================================================
+     TELEPHONE / LANDLINE INTERACTION (US TONES)
+     ===================================================================== */
+  function setPhoneScreen(text, actions = []) {
+    document.getElementById('phone-display').innerHTML = text;
+    const act = document.getElementById('phone-actions');
+    act.innerHTML = '';
+    actions.forEach(a => {
+      const btn = document.createElement('button');
+      btn.className = 'hw-btn';
+      btn.textContent = a.label;
+      btn.onclick = a.fn;
+      act.appendChild(btn);
+    });
+  }
+
+  function triggerIncomingCall(ext, msg) {
+    state.incomingCall = true;
+    document.getElementById('lamp-phone').className = 'lamp on-red';
+    document.getElementById('txt-phone-line').textContent = 'RINGING';
+    setPhoneScreen(`INCOMING CALL [${ext}]<br/>${msg}`);
+  }
+
+  function connectCall(ext) {
+    stopDialTone();
+    state.connectedExt = ext;
+    state.incomingCall = false;
+    document.getElementById('lamp-phone').className = 'lamp on-green';
+    document.getElementById('txt-phone-line').textContent = `CONN ${ext}`;
+    if (ext === '101') {
+      setPhoneScreen(`101 LOAD OPERATOR: "Unit 1, Grid Dispatch. Status?"`, [
+        { label: 'REPORT APRM', fn: () => setPhoneScreen(`101: "Copy ${state.aprm.toFixed(1)}%. Keep us posted on tie sync."`) },
+        { label: 'REQ 500kV RESTORE', fn: () => {
+          state.faults.loop = false; state.faults.sbo = false;
+          queuePrint(`[${getTimestamp()}] TEL  500kV OFFSITE RESTORATION DISPATCHED`);
+          setPhoneScreen('101: "500kV line re-energized via Switchyard."');
+        }}
+      ]);
+    } else if (ext === '303') {
+      setPhoneScreen(`303 ELEC MAINT: "Diesel & switchyard crew standing by."`, [
+        { label: 'REPAIR EDG / LOOP', fn: () => {
+          state.faults.sbo = false; state.faults.loop = false;
+          state.edgAState = 'STBY'; state.edgBState = 'STBY';
+          queuePrint(`[${getTimestamp()}] TEL  ELEC MAINT RESTORED EDG & 500kV`);
+          setPhoneScreen('303: "EDG-1A/1B cleared and offsite line closed."');
+        }}
+      ]);
+    } else if (ext === '404') {
+      setPhoneScreen(`404 I&C SHOP: "Calibration crew ready."`, [
+        { label: 'CLEAR SENSOR ERR', fn: () => {
+          state.faults.sensorFault = false;
+          Object.keys(state.sensorErr).forEach(k => state.sensorErr[k] = false);
+          queuePrint(`[${getTimestamp()}] TEL  I&C RECALIBRATED INSTRUMENT CHANNELS`);
+          setPhoneScreen('404: "All Err channels recalibrated."');
+        }}
+      ]);
+    } else {
+      setPhoneScreen(`${ext}: "Copy Unit 1. Standing by."`);
+    }
+  }
+
+  document.getElementById('btn-handset').addEventListener('click', () => {
+    playClick(700);
+    state.offHook = !state.offHook;
+    const btn = document.getElementById('btn-handset');
+    if (state.offHook) {
+      btn.textContent = 'HANG UP HANDSET';
+      btn.classList.add('off-hook');
+      if (state.incomingCall) connectCall('101');
+      else {
+        state.dialBuffer = '';
+        document.getElementById('txt-phone-line').textContent = 'OFF HOOK';
+        setPhoneScreen('US DIAL TONE (350+440Hz)<br/>Dial 101 / 202 / 303 / 404 / 505');
+        startUsDialTone();
+      }
+    } else {
+      stopDialTone();
+      state.connectedExt = null;
+      state.dialBuffer = '';
+      btn.textContent = 'PICK UP HANDSET';
+      btn.classList.remove('off-hook');
+      document.getElementById('lamp-phone').className = 'lamp';
+      document.getElementById('txt-phone-line').textContent = 'IDLE';
+      setPhoneScreen('ON HOOK — LIFT HANDSET TO DIAL<br/>DIR: 101 LOAD | 202 SUPT | 303 ELEC | 404 I&amp;C');
+    }
+  });
+
+  document.querySelectorAll('.dtmf-key').forEach(k => {
+    k.addEventListener('click', () => {
+      const ch = k.dataset.k;
+      const pair = DTMF_MAP[ch];
+      if (pair) playDualTone(pair[0], pair[1], 0.14, 0.08);
+      if (!state.offHook) return;
+      stopDialTone();
+      state.dialBuffer += ch;
+      setPhoneScreen(`DIALING: ${state.dialBuffer}`);
+      if (state.dialBuffer.length === 3) {
+        if (['101', '202', '303', '404', '505'].includes(state.dialBuffer)) {
+          connectCall(state.dialBuffer);
+        } else {
+          playDualTone(480, 620, 0.4, 0.06); // US busy
+          setPhoneScreen(`NUMBER ${state.dialBuffer}: BUSY / UNASSIGNED`);
+          state.dialBuffer = '';
+        }
+      }
+    });
+  });
+
+  /* =====================================================================
+     WIRE UP SWITCHES, KEYSWITCHES, PRINTER & HEADER BUTTONS
+     ===================================================================== */
+  function bindPosGroup(groupId, prop, colorMap = {}) {
+    const grp = document.getElementById(groupId);
+    if (!grp) return;
+    grp.querySelectorAll('.pos-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        playClick(820);
+        const val = btn.dataset.val;
+        state[prop] = val;
+        grp.querySelectorAll('.pos-btn').forEach(b => b.className = 'pos-btn');
+        btn.classList.add(colorMap[val] || 'sel');
+      });
+    });
+  }
+
+  bindPosGroup('sw-grid-tie', 'gridTie', { CLOSED: 'sel-green', AUTO: 'sel-amber' });
+  bindPosGroup('sw-main-gen', 'mainGen', { CLOSED: 'sel-green' });
+  bindPosGroup('sw-bus-tie', 'busTie', { TIE: 'sel-amber' });
+  bindPosGroup('sw-room-lights', 'roomLights', { ON: 'sel-green' });
+  bindPosGroup('sw-feed-ea', 'feedEA', { NORM: 'sel-green', EDG: 'sel-amber' });
+  bindPosGroup('sw-feed-eb', 'feedEB', { NORM: 'sel-green', EDG: 'sel-amber' });
+  bindPosGroup('sw-edg-a', 'edgAMode', { AUTO: 'sel-green', MAN: 'sel-amber' });
+  bindPosGroup('sw-edg-b', 'edgBMode', { AUTO: 'sel-green', MAN: 'sel-amber' });
+  bindPosGroup('sw-dc-batt', 'dcBatt', { ON: 'sel-green' });
+  bindPosGroup('sw-slcs', 'slcs', { INJECT: 'sel-red' });
+  bindPosGroup('sw-recirc-a', 'recircA', { HIGH: 'sel-green', LOW: 'sel-amber' });
+  bindPosGroup('sw-recirc-b', 'recircB', { HIGH: 'sel-green', LOW: 'sel-amber' });
+  bindPosGroup('sw-fw', 'fw', { AUTO: 'sel-green', RUN: 'sel-amber' });
+  bindPosGroup('sw-msiv', 'msiv', { OPEN: 'sel-green', CLOSED: 'sel-red' });
+  bindPosGroup('sw-turb', 'turb', { RUN: 'sel-green', TRIP: 'sel-red' });
+  bindPosGroup('sw-ads', 'ads', { OPEN: 'sel-red' });
+  bindPosGroup('sw-hpci', 'hpci', { RUN: 'sel-amber' });
+  bindPosGroup('sw-rcic', 'rcic', { RUN: 'sel-amber' });
+  bindPosGroup('sw-rhr', 'rhr', { LPCI: 'sel-amber', COOL: 'sel-green' });
+
+  document.getElementById('btn-edg-a-start').addEventListener('click', () => {
+    playClick(500);
+    if (state.edgAState === 'STBY') { state.edgAState = 'CRANK'; state.edgACrank = 4.0; }
+  });
+  document.getElementById('btn-edg-b-start').addEventListener('click', () => {
+    playClick(500);
+    if (state.edgBState === 'STBY') { state.edgBState = 'CRANK'; state.edgBCrank = 4.0; }
+  });
+
+  // Keyswitches
+  document.getElementById('key-mode').addEventListener('click', () => {
+    playClick(1100, 0.05);
+    state.modeIdx = (state.modeIdx + 1) % 4;
+    const angles = [0, 45, 90, 135];
+    document.getElementById('blade-mode').style.transform = `rotate(${angles[state.modeIdx]}deg)`;
+    document.getElementById('lbl-mode').textContent = MODES[state.modeIdx];
+  });
+
+  document.getElementById('key-rps-bypass').addEventListener('click', () => {
+    playClick(1250, 0.05);
+    state.rpsBypass = !state.rpsBypass;
+    document.getElementById('blade-rps').style.transform = state.rpsBypass ? 'rotate(45deg)' : 'rotate(-35deg)';
+    document.getElementById('lbl-rps').textContent = state.rpsBypass ? 'BYPASSED' : 'NORMAL';
+    document.getElementById('lamp-rps-byp').className = state.rpsBypass ? 'lamp on-amber' : 'lamp';
+  });
+
+  // Guarded SCRAM
+  document.getElementById('scram-cover').addEventListener('click', () => {
+    playClick(1400, 0.04);
+    state.scramGuardOpen = true;
+    document.getElementById('scram-cover').classList.add('open');
+  });
+  document.getElementById('btn-scram').addEventListener('click', () => {
+    executeScram('MANUAL OPERATOR SCRAM');
+  });
+
+  // Rod controls
+  document.getElementById('btn-rod-in').addEventListener('click', () => { playClick(650); state.rodNotch = Math.max(0, state.rodNotch - 1); });
+  document.getElementById('btn-rod-out').addEventListener('click', () => { playClick(650); if (!state.scrammed) state.rodNotch = Math.min(48, state.rodNotch + 1); });
+  document.getElementById('btn-scram-reset').addEventListener('click', () => {
+    playClick(750);
+    state.scrammed = false;
+    state.scramGuardOpen = false;
+    document.getElementById('scram-cover').classList.remove('open');
+  });
+
+  // Header controls
+  document.getElementById('clock-toggle').addEventListener('click', () => {
+    state.useRealClock = !state.useRealClock;
+    document.getElementById('clock-mode-lbl').textContent = state.useRealClock ? 'REAL TIME 24H' : 'SIM TIME 24H';
+  });
+  document.getElementById('btn-audio').addEventListener('click', () => {
+    state.audioEnabled = !state.audioEnabled;
+    if (state.audioEnabled) ensureAudio();
+    const b = document.getElementById('btn-audio');
+    b.textContent = state.audioEnabled ? 'AUDIO: ON' : 'AUDIO: OFF';
+    b.classList.toggle('active', state.audioEnabled);
+  });
+  document.getElementById('btn-ack').addEventListener('click', () => {
+    playClick(950);
+    Object.keys(state.annActive).forEach(k => { if (state.annActive[k]) state.annAcked[k] = true; });
+  });
+  document.getElementById('btn-silence').addEventListener('click', () => {
+    playClick(950);
+    state.hornSilenced = true;
+  });
+
+  // Printer buttons
+  document.getElementById('btn-prt-ff').addEventListener('click', () => queuePrint('----------------------------------------'));
+  document.getElementById('btn-prt-status').addEventListener('click', () => {
+    queuePrint(`[${getTimestamp()}] STAT APRM=${state.aprm.toFixed(1)}% LVL=${state.level.toFixed(0)}" P=${state.press.toFixed(0)}psi`);
+  });
+  document.getElementById('btn-prt-scram').addEventListener('click', () => {
+    if (state.scramHistory.length === 0) queuePrint(`[${getTimestamp()}] NO SCRAMS RECORDED`);
+    else state.scramHistory.slice(-3).forEach(s => queuePrint(`[${s.ts}] HIST SCRAM: ${s.reason}`, 'scram'));
+  });
+  document.getElementById('btn-prt-clear').addEventListener('click', () => {
+    document.getElementById('printer-paper').innerHTML = '';
+  });
+
+  // Malfunction drawer
+  document.getElementById('btn-malf-toggle').addEventListener('click', () => {
+    document.getElementById('malfunction-drawer').classList.toggle('open');
+  });
+  document.getElementById('btn-malf-close').addEventListener('click', () => {
+    document.getElementById('malfunction-drawer').classList.remove('open');
+  });
+  document.querySelectorAll('.malf-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const k = btn.dataset.malf;
+      state.faults[k] = !state.faults[k];
+      playClick(600);
+      if (k === 'msivClose' && state.faults.msivClose) state.msiv = 'CLOSED';
+      if (k === 'turbTrip' && state.faults.turbTrip) {
+        state.turb = 'TRIP';
+        triggerIncomingCall('101', 'LOAD OPERATOR: Turbine trip detected!');
+      }
+      if (k === 'earthquake' && state.faults.earthquake) {
+        state.seismicTimer = 6;
+        state.faults.loop = true;
+        state.faults.fuelLeak = true;
+        state.faults.sensorFault = true;
+      }
+      queuePrint(`[${getTimestamp()}] DRILL ${k.toUpperCase()} ${state.faults[k] ? 'INJECTED' : 'CLEARED'}`, 'warn');
+    });
+  });
+  document.getElementById('btn-clear-faults').addEventListener('click', () => {
+    Object.keys(state.faults).forEach(k => state.faults[k] = false);
+    Object.keys(state.sensorErr).forEach(k => state.sensorErr[k] = false);
+    queuePrint(`[${getTimestamp()}] DRILL ALL FAULTS CLEARED`);
+  });
+  document.getElementById('btn-clear-err').addEventListener('click', () => {
+    state.faults.sensorFault = false;
+    Object.keys(state.sensorErr).forEach(k => state.sensorErr[k] = false);
+  });
+
+  // Preset state loader
+  document.getElementById('preset-select').addEventListener('change', (e) => {
+    const v = e.target.value;
+    if (!v) return;
+    Object.keys(state.faults).forEach(k => state.faults[k] = false);
+    Object.keys(state.sensorErr).forEach(k => state.sensorErr[k] = false);
+    state.scrammed = false;
+    state.boronPpm = 0;
+    if (v === 'full') {
+      state.modeIdx = 3; state.rodNotch = 32; state.aprm = 100.0; state.level = 120; state.press = 1040; state.msiv = 'OPEN'; state.turb = 'RUN';
+    } else if (v === 'startup') {
+      state.modeIdx = 2; state.rodNotch = 12; state.aprm = 18.0; state.level = 120; state.press = 820; state.msiv = 'OPEN'; state.turb = 'RUN';
+    } else if (v === 'cold') {
+      state.modeIdx = 0; state.rodNotch = 0; state.aprm = 0.0; state.level = 120; state.press = 15; state.temp = 120;
+    }
+    queuePrint(`[${getTimestamp()}] INIT PRESET: ${v.toUpperCase()}`);
+    e.target.value = '';
+  });
+
+  // Initial Printer Header
+  queuePrint('========================================');
+  queuePrint('  LIBERTY STATION — UNIT 1 (BWR-6)');
+  queuePrint(`[${getTimestamp()}] UNIT 1 ONLINE / STEADY STATE`);
+  queuePrint('  APRM: 100.0%  LVL: +120" TAF  P: 1040psi');
+  queuePrint('========================================');
+
+  // Start fixed 200ms physics tick
+  setInterval(physicsTick, 200);
+  renderUI();
+})();
+</script>
+</body>
+</html>
