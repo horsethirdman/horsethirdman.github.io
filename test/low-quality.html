@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>300Hz–3.4kHz @ 8kHz Audio Compressor</title>
+</head>
+<body>
+  <h1>300Hz–3.4kHz @ 8kHz Audio Compressor</h1>
+
+  <p>
+    <label>Audio file: <input id="file" type="file" accept="audio/*"></label>
+  </p>
+
+  <fieldset>
+    <legend>Compressor</legend>
+    <label>Threshold: <input id="th" type="range" min="-60" max="0" step="1" value="-24"> <span id="thv">-24</span> dB</label><br>
+    <label>Ratio: <input id="ra" type="range" min="1" max="20" step="0.5" value="4"> <span id="rav">4</span>:1</label><br>
+    <label>Knee: <input id="kn" type="range" min="0" max="40" step="1" value="12"> <span id="knv">12</span> dB</label><br>
+    <label>Attack: <input id="at" type="range" min="0" max="0.2" step="0.001" value="0.005"> <span id="atv">0.005</span> s</label><br>
+    <label>Release: <input id="rl" type="range" min="0.01" max="1" step="0.01" value="0.15"> <span id="rlv">0.15</span> s</label><br>
+    <label>Makeup gain: <input id="gn" type="range" min="-12" max="24" step="0.5" value="0"> <span id="gnv">0</span> dB</label><br>
+    <label><input id="mono" type="checkbox" checked> Mix to mono</label>
+  </fieldset>
+
+  <p>
+    <button id="go">Process</button>
+    <span id="status"></span>
+  </p>
+
+  <p><audio id="player" controls hidden></audio></p>
+  <p><a id="dl" hidden>Download 8kHz WAV</a></p>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const ids = ['th', 'ra', 'kn', 'at', 'rl', 'gn'];
+    for (const id of ids) {
+      $(id).addEventListener('input', () => $(id + 'v').textContent = $(id).value);
+    }
+
+    const WORK_SR = 48000;
+    const OUT_SR = 8000;
+    const LOW_HZ = 300;
+    const HIGH_HZ = 3400;
+    const FILTER_ORDER = 8; // 48 dB/octave per side
+    let lastUrl = null;
+
+    function butterQs(order) {
+      const k = order / 2;
+      const qs = [];
+      for (let i = 0; i < k; i++) {
+        qs.push(1 / (2 * Math.cos(((2 * i + 1) * Math.PI) / (4 * k))));
+      }
+      return qs;
+    }
+
+    function biquad(data, sr, fc, q, type) {
+      const w0 = (2 * Math.PI * fc) / sr;
+      const cosw = Math.cos(w0);
+      const alpha = Math.sin(w0) / (2 * q);
+      const a0 = 1 + alpha;
+      let b0, b1, b2;
+      if (type === 'lp') {
+        b0 = (1 - cosw) / 2 / a0;
+        b1 = (1 - cosw) / a0;
+        b2 = b0;
+      } else {
+        b0 = (1 + cosw) / 2 / a0;
+        b1 = -(1 + cosw) / a0;
+        b2 = b0;
+      }
+      const a1 = (-2 * cosw) / a0;
+      const a2 = (1 - alpha) / a0;
+      let z1 = 0, z2 = 0;
+      for (let i = 0; i < data.length; i++) {
+        const x = data[i];
+        const y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        data[i] = y;
+      }
+    }
+
+    function applyBandpass(buf) {
+      const qs = butterQs(FILTER_ORDER);
+      for (let c = 0; c < buf.numberOfChannels; c++) {
+        const data = buf.getChannelData(c);
+        for (const q of qs) biquad(data, buf.sampleRate, LOW_HZ, q, 'hp');
+        for (const q of qs) biquad(data, buf.sampleRate, HIGH_HZ, q, 'lp');
+      }
+    }
+
+    function encodeWav(buf) {
+      const ch = buf.numberOfChannels;
+      const sr = buf.sampleRate;
+      const len = buf.length;
+      const dataSize = len * ch * 2;
+      const ab = new ArrayBuffer(44 + dataSize);
+      const v = new DataView(ab);
+      const write = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+
+      write(0, 'RIFF');
+      v.setUint32(4, 36 + dataSize, true);
+      write(8, 'WAVE');
+      write(12, 'fmt ');
+      v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true);
+      v.setUint16(22, ch, true);
+      v.setUint32(24, sr, true);
+      v.setUint32(28, sr * ch * 2, true);
+      v.setUint16(32, ch * 2, true);
+      v.setUint16(34, 16, true);
+      write(36, 'data');
+      v.setUint32(40, dataSize, true);
+
+      const chans = Array.from({ length: ch }, (_, c) => buf.getChannelData(c));
+      let off = 44;
+      let peak = 0;
+      for (let i = 0; i < len; i++) {
+        for (let c = 0; c < ch; c++) {
+          const raw = chans[c][i];
+          const a = Math.abs(raw);
+          if (a > peak) peak = a;
+          const s = Math.max(-1, Math.min(1, raw));
+          v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          off += 2;
+        }
+      }
+      return { blob: new Blob([ab], { type: 'audio/wav' }), peak };
+    }
+
+    $('go').addEventListener('click', async () => {
+      const file = $('file').files[0];
+      if (!file) {
+        $('status').textContent = 'Select an audio file first.';
+        return;
+      }
+
+      $('go').disabled = true;
+      $('status').textContent = 'Processing...';
+      try {
+        const decCtx = new OfflineAudioContext(1, 1, WORK_SR);
+        const decoded = await decCtx.decodeAudioData(await file.arrayBuffer());
+        if (!decoded.length) throw new Error('Empty audio file.');
+
+        const mono = $('mono').checked;
+        const ch = mono ? 1 : decoded.numberOfChannels;
+        const compCtx = new OfflineAudioContext(ch, decoded.length, WORK_SR);
+        const workBuf = compCtx.createBuffer(ch, decoded.length, WORK_SR);
+
+        if (mono) {
+          const dst = workBuf.getChannelData(0);
+          for (let c = 0; c < decoded.numberOfChannels; c++) {
+            const src = decoded.getChannelData(c);
+            for (let i = 0; i < src.length; i++) dst[i] += src[i] / decoded.numberOfChannels;
+          }
+        } else {
+          for (let c = 0; c < ch; c++) workBuf.getChannelData(c).set(decoded.getChannelData(c));
+        }
+
+        // Pre-filter so out-of-band energy does not trigger compression
+        applyBandpass(workBuf);
+
+        // Compress + makeup gain at 48 kHz
+        const src = compCtx.createBufferSource();
+        src.buffer = workBuf;
+        const comp = compCtx.createDynamicsCompressor();
+        comp.threshold.value = +$('th').value;
+        comp.ratio.value = +$('ra').value;
+        comp.knee.value = +$('kn').value;
+        comp.attack.value = +$('at').value;
+        comp.release.value = +$('rl').value;
+        const gain = compCtx.createGain();
+        gain.gain.value = Math.pow(10, +$('gn').value / 20);
+        src.connect(comp).connect(gain).connect(compCtx.destination);
+        src.start();
+        const compressed = await compCtx.startRendering();
+
+        // Post-filter to strip harmonics added by compression before downsampling
+        applyBandpass(compressed);
+
+        // Downsample to 8 kHz
+        const outLen = Math.max(1, Math.round(compressed.duration * OUT_SR));
+        const dsCtx = new OfflineAudioContext(ch, outLen, OUT_SR);
+        const dsSrc = dsCtx.createBufferSource();
+        dsSrc.buffer = compressed;
+        dsSrc.connect(dsCtx.destination);
+        dsSrc.start();
+        const outBuf = await dsCtx.startRendering();
+
+        const { blob, peak } = encodeWav(outBuf);
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = URL.createObjectURL(blob);
+
+        const base = file.name.replace(/\.[^.]+$/, '') || 'audio';
+        $('player').src = lastUrl;
+        $('player').hidden = false;
+        $('dl').href = lastUrl;
+        $('dl').download = `${base}_300-3400_8k.wav`;
+        $('dl').hidden = false;
+
+        const peakDb = peak > 0 ? (20 * Math.log10(peak)).toFixed(1) : '-inf';
+        $('status').textContent = `Done: ${outBuf.sampleRate} Hz, ${ch} ch, ${outBuf.duration.toFixed(2)} s, peak ${peakDb} dB${peak > 1 ? ' (clamped)' : ''}`;
+      } catch (err) {
+        $('status').textContent = 'Error: ' + err.message;
+      } finally {
+        $('go').disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
