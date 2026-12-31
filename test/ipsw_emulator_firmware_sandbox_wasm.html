@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IPSW Emulator / Inspector &amp; Firmware Sandbox (WASM)</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font: 13px/1.4 monospace; color: #111; background: #fff; margin: 12px; }
+    h1, h2, h3 { margin: 8px 0 4px; font-size: 14px; }
+    h1 { font-size: 16px; border-bottom: 1px solid #999; padding-bottom: 4px; }
+    p { margin: 4px 0; }
+    fieldset { border: 1px solid #999; margin: 8px 0; padding: 6px 8px; }
+    legend { font-weight: bold; padding: 0 4px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 6px; font-size: 12px; }
+    th, td { border: 1px solid #999; padding: 3px 6px; text-align: left; vertical-align: top; }
+    th { background: #f2f2f2; }
+    button, input, select, textarea { font: inherit; color: #111; background: #fff; border: 1px solid #999; padding: 3px 6px; }
+    button { cursor: pointer; background: #f7f7f7; }
+    button:hover { background: #eaeaea; }
+    textarea { width: 100%; height: 110px; resize: vertical; }
+    pre { border: 1px solid #999; padding: 6px; margin: 4px 0; overflow: auto; max-height: 220px; background: #fafafa; }
+    canvas { border: 1px solid #999; image-rendering: pixelated; width: 256px; height: 128px; display: block; background: #000; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+    .col { flex: 1 1 320px; min-width: 280px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+    .scroll-table { max-height: 240px; overflow: auto; border: 1px solid #999; margin-top: 4px; }
+    .scroll-table table { margin: 0; border: 0; }
+    .ok { font-weight: bold; }
+    .muted { color: #555; }
+    .mono-num { text-align: right; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <h1>IPSW Emulator / Inspector &amp; Firmware Sandbox (WASM)</h1>
+  <p class="muted">
+    Scope: Runs a real client-side IPSW (ZIP/ZIP64) parser using <code>file.slice()</code> plus a dynamically-assembled WebAssembly (WASM) IEEE 802.3 CRC32 verifier and minimal ARM-inspired boot-stage VM inside browser linear memory. It does <strong>not</strong> emulate encrypted Apple silicon, Secure Enclave, full iOS kernels, or native iOS userspace.
+  </p>
+
+  <!-- WASM Runtime Status -->
+  <fieldset>
+    <legend>WebAssembly Runtime Status</legend>
+    <div id="wasmStatus">Initializing WASM binary builder...</div>
+  </fieldset>
+
+  <!-- 1. IPSW / ZIP64 Parser -->
+  <fieldset>
+    <legend>1. IPSW / ZIP64 Archive Parser (No full-file RAM load)</legend>
+    <div class="bar">
+      <input type="file" id="ipswFile" accept=".ipsw,.zip">
+      <button type="button" id="btnLoadDemo">Load Demo IPSW</button>
+      <span id="archiveSummary" class="muted">No archive loaded.</span>
+    </div>
+    <div class="bar">
+      <label for="filterInput">Filter:</label>
+      <input type="text" id="filterInput" placeholder="e.g. BuildManifest, iBoot, kernel..." size="32">
+      <span id="filterCount" class="muted"></span>
+    </div>
+    <div class="scroll-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Method</th>
+            <th class="mono-num">Compressed</th>
+            <th class="mono-num">Uncompressed</th>
+            <th>CRC32</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="entryTableBody">
+          <tr><td colspan="6" class="muted">Select an .ipsw/.zip file or click "Load Demo IPSW".</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="entryInspectWrap">
+      <h3>Entry Inspector / Plist Metadata / Container Header</h3>
+      <pre id="entryInspectOut">Select an entry and click "Inspect", "Verify CRC (WASM)", or "Hex/Load Bytes".</pre>
+    </div>
+  </fieldset>
+
+  <!-- 2. Boot-Stage Emulator UI (Connected to WASM VM) -->
+  <fieldset>
+    <legend>2. WASM Boot-Stage VM (ARM-inspired 32-bit ISA)</legend>
+    <div class="bar">
+      <button type="button" id="btnLoadStub">Load Boot Stub from IPSW Metadata</button>
+      <button type="button" id="btnStep">Step</button>
+      <button type="button" id="btnRun">Run</button>
+      <button type="button" id="btnReset">Reset</button>
+      <label for="maxCycles">Max steps/run:</label>
+      <input type="number" id="maxCycles" value="5000" min="1" max="50000" style="width:80px">
+      <span id="vmQuickStatus" class="muted">Idle</span>
+    </div>
+
+    <div class="row">
+      <div class="col">
+        <h3>Registers &amp; VM State (0x0000 - 0x03FF)</h3>
+        <table>
+          <tbody id="regTableBody"></tbody>
+        </table>
+        <h3>Next Instruction Disassembly</h3>
+        <pre id="disasmOut">PC=0x0000: NOP</pre>
+      </div>
+
+      <div class="col">
+        <h3>128x64 Framebuffer (0x2000 - 0x3FFF, 2x pixelated)</h3>
+        <canvas id="fbCanvas" width="128" height="64"></canvas>
+        <h3>Serial UART Output (0x1000 - 0x1FFF)</h3>
+        <pre id="uartOut" style="height:105px"></pre>
+      </div>
+    </div>
+
+    <h3>Boot-Stub Assembly (Editable)</h3>
+    <textarea id="asmInput" spellcheck="false"></textarea>
+    <div class="bar">
+      <button type="button" id="btnAssemble">Assemble to WASM Memory (0x0400)</button>
+      <span id="asmStatus" class="muted"></span>
+    </div>
+  </fieldset>
+
+  <!-- 3. Memory Inspector -->
+  <fieldset>
+    <legend>3. Linear Memory Hex / ASCII Inspector</legend>
+    <div class="bar">
+      <label for="memRegion">Region:</label>
+      <select id="memRegion">
+        <option value="0x0000">Registers &amp; State (0x0000)</option>
+        <option value="0x0400">Program Instructions (0x0400)</option>
+        <option value="0x1000">UART Buffer (0x1000)</option>
+        <option value="0x2000">Framebuffer (0x2000)</option>
+        <option value="0x4000" selected>Scratch / IPSW Entry Bytes (0x4000)</option>
+      </select>
+      <label for="memLen">Bytes:</label>
+      <input type="number" id="memLen" value="256" min="16" max="2048" step="16" style="width:70px">
+      <button type="button" id="btnRefreshHex">Refresh Hex Dump</button>
+    </div>
+    <pre id="hexDumpOut">No data loaded.</pre>
+  </fieldset>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // Shared WASM Linear Memory Layout Constants (4 pages = 256 KB = 0x40000)
+  // =========================================================================
+  const MEM_PAGES     = 4;
+  const MEM_SIZE      = MEM_PAGES * 65536; // 0x40000 bytes
+  const ADDR_STATE    = 0x0000; // R0-R7 (0x00..0x1C), SP(0x20), PC(0x24), FLAGS(0x28), HALTED(0x2C), CYCLES(0x30), UART_HEAD(0x34)
+  const ADDR_SP       = 0x0020;
+  const ADDR_PC       = 0x0024;
+  const ADDR_FLAGS    = 0x0028; // bit0=Z, bit1=N
+  const ADDR_HALTED   = 0x002C;
+  const ADDR_CYCLES   = 0x0030;
+  const ADDR_UART_HD  = 0x0034;
+  const ADDR_PROG     = 0x0400; // 32-bit instructions (max 768 instructions up to 0x0FFF)
+  const ADDR_UART     = 0x1000; // 4096 bytes serial output
+  const UART_CAP      = 0x1000;
+  const ADDR_FB       = 0x2000; // 128x64 = 8192 bytes (0x2000..0x3FFF)
+  const FB_W          = 128;
+  const FB_H          = 64;
+  const ADDR_SCRATCH  = 0x4000; // 0x4000..0x3FFFF (240 KB scratch buffer)
+  const SCRATCH_CAP   = MEM_SIZE - ADDR_SCRATCH;
+  const MAX_DECOMP    = 16 * 1024 * 1024; // 16 MB safety cap for single-entry decompression
+
+  // =========================================================================
+  // Minimal Dynamic WebAssembly Binary Builder (LEB128 + Section Builders)
+  // =========================================================================
+  function uleb128(v) {
+    const out = [];
+    let n = v >>> 0;
+    do {
+      let b = n & 0x7f;
+      n >>>= 7;
+      if (n !== 0) b |= 0x80;
+      out.push(b);
+    } while (n !== 0);
+    return out;
+  }
+
+  function sleb128(v) {
+    const out = [];
+    let n = v | 0;
+    let more = true;
+    while (more) {
+      let b = n & 0x7f;
+      n >>= 7;
+      if ((n === 0 && (b & 0x40) === 0) || (n === -1 && (b & 0x40) !== 0)) {
+        more = false;
+      } else {
+        b |= 0x80;
+      }
+      out.push(b);
+    }
+    return out;
+  }
+
+  function vec(items) {
+    const flat = [];
+    for (const it of items) {
+      for (const b of it) flat.push(b);
+    }
+    return [...uleb128(items.length), ...flat];
+  }
+
+  function strBytes(s) {
+    const enc = new TextEncoder().encode(s);
+    return [...uleb128(enc.length), ...enc];
+  }
+
+  function section(id, payload) {
+    return [id, ...uleb128(payload.length), ...payload];
+  }
+
+  // Opcodes
+  const OP = {
+    LOCAL_GET: 0x20, LOCAL_SET: 0x21, LOCAL_TEE: 0x22,
+    I32_LOAD: 0x28, I32_LOAD8_U: 0x2d,
+    I32_STORE: 0x36, I32_STORE8: 0x3a,
+    I32_CONST: 0x41,
+    I32_EQZ: 0x45, I32_EQ: 0x46, I32_NE: 0x47,
+    I32_LT_S: 0x48, I32_LT_U: 0x49, I32_GT_U: 0x4b, I32_GE_U: 0x4f,
+    I32_ADD: 0x6a, I32_SUB: 0x6b, I32_AND: 0x71, I32_OR: 0x72, I32_XOR: 0x73,
+    I32_SHL: 0x74, I32_SHR_U: 0x76,
+    BLOCK: 0x02, LOOP: 0x03, IF: 0x04, ELSE: 0x05, END: 0x0b,
+    BR: 0x0c, BR_IF: 0x0d, RETURN: 0x0f,
+    VOID: 0x40, I32: 0x7f
+  };
+
+  const c32 = (v) => [OP.I32_CONST, ...sleb128(v)];
+  const lget = (i) => [OP.LOCAL_GET, ...uleb128(i)];
+  const lset = (i) => [OP.LOCAL_SET, ...uleb128(i)];
+  const ltee = (i) => [OP.LOCAL_TEE, ...uleb128(i)];
+  const i32Load = (off = 0) => [OP.I32_LOAD, 2, ...uleb128(off)];
+  const i32Load8U = (off = 0) => [OP.I32_LOAD8_U, 0, ...uleb128(off)];
+  const i32Store = (off = 0) => [OP.I32_STORE, 2, ...uleb128(off)];
+  const i32Store8 = (off = 0) => [OP.I32_STORE8, 0, ...uleb128(off)];
+
+  function buildFuncBody(locals, body) {
+    const locGroups = locals.map(([count, type]) => [...uleb128(count), type]);
+    const payload = [...vec(locGroups), ...body, OP.END];
+    return [...uleb128(payload.length), ...payload];
+  }
+
+  function buildWasmBinary() {
+    // Types:
+    // 0: (i32, i32) -> i32   [crc32(ptr, len)]
+    // 1: () -> ()            [vm_reset()]
+    // 2: () -> i32           [vm_step()]
+    const typeSec = section(1, vec([
+      [0x60, ...vec([[OP.I32], [OP.I32]]), ...vec([[OP.I32]])],
+      [0x60, ...vec([]), ...vec([])],
+      [0x60, ...vec([]), ...vec([[OP.I32]])]
+    ]));
+
+    const funcSec = section(3, vec([
+      uleb128(0),
+      uleb128(1),
+      uleb128(2)
+    ]));
+
+    // Memory: min 4 pages (256 KB), max 4 pages
+    const memSec = section(5, vec([
+      [0x01, ...uleb128(MEM_PAGES), ...uleb128(MEM_PAGES)]
+    ]));
+
+    const exportSec = section(7, vec([
+      [...strBytes('memory'), 0x02, ...uleb128(0)],
+      [...strBytes('crc32'),  0x00, ...uleb128(0)],
+      [...strBytes('vm_reset'), 0x00, ...uleb128(1)],
+      [...strBytes('vm_step'),  0x00, ...uleb128(2)]
+    ]));
+
+    // ---- Function 0: crc32(ptr: i32, len: i32) -> i32 ----
+    // Locals: 0=ptr, 1=len, 2=crc, 3=i, 4=j, 5=mask
+    const crc32Body = buildFuncBody([[4, OP.I32]], [
+      ...c32(-1), ...lset(2),     // crc = 0xFFFFFFFF
+      ...c32(0), ...lset(3),      // i = 0
+      OP.BLOCK, OP.VOID,
+        OP.LOOP, OP.VOID,
+          // if (i >= len) break
+          ...lget(3), ...lget(1), OP.I32_GE_U, OP.BR_IF, 1,
+          // crc ^= mem[ptr + i]
+          ...lget(2),
+          ...lget(0), ...lget(3), OP.I32_ADD, ...i32Load8U(0),
+          OP.I32_XOR, ...lset(2),
+          // j = 0
+          ...c32(0), ...lset(4),
+          OP.BLOCK, OP.VOID,
+            OP.LOOP, OP.VOID,
+              // if (j >= 8) break
+              ...lget(4), ...c32(8), OP.I32_GE_U, OP.BR_IF, 1,
+              // mask = -(crc & 1) == (0 - (crc & 1))
+              ...c32(0), ...lget(2), ...c32(1), OP.I32_AND, OP.I32_SUB, ...lset(5),
+              // crc = (crc >>> 1) ^ (0xEDB88320 & mask)
+              ...lget(2), ...c32(1), OP.I32_SHR_U,
+              ...c32(0xEDB88320 | 0), ...lget(5), OP.I32_AND,
+              OP.I32_XOR, ...lset(2),
+              // j++
+              ...lget(4), ...c32(1), OP.I32_ADD, ...lset(4),
+              OP.BR, 0,
+            OP.END,
+          OP.END,
+          // i++
+          ...lget(3), ...c32(1), OP.I32_ADD, ...lset(3),
+          OP.BR, 0,
+        OP.END,
+      OP.END,
+      // return crc ^ 0xFFFFFFFF
+      ...lget(2), ...c32(-1), OP.I32_XOR
+    ]);
+
+    // ---- Function 1: vm_reset() ----
+    // Clears state (0x0000..0x03FF), UART (0x1000..0x1FFF), FB (0x2000..0x3FFF)
+    // Local: 0=i
+    const vmResetBody = buildFuncBody([[1, OP.I32]], [
+      // Clear 0x0000..0x03FF
+      ...c32(0), ...lset(0),
+      OP.BLOCK, OP.VOID,
+        OP.LOOP, OP.VOID,
+          ...lget(0), ...c32(0x0400), OP.I32_GE_U, OP.BR_IF, 1,
+          ...lget(0), ...c32(0), ...i32Store(0),
+          ...lget(0), ...c32(4), OP.I32_ADD, ...lset(0),
+          OP.BR, 0,
+        OP.END,
+      OP.END,
+      // Clear 0x1000..0x3FFF (UART + Framebuffer)
+      ...c32(ADDR_UART), ...lset(0),
+      OP.BLOCK, OP.VOID,
+        OP.LOOP, OP.VOID,
+          ...lget(0), ...c32(ADDR_SCRATCH), OP.I32_GE_U, OP.BR_IF, 1,
+          ...lget(0), ...c32(0), ...i32Store(0),
+          ...lget(0), ...c32(4), OP.I32_ADD, ...lset(0),
+          OP.BR, 0,
+        OP.END,
+      OP.END,
+      // Set SP = 0x03FC
+      ...c32(ADDR_SP), ...c32(0x03FC), ...i32Store(0)
+    ]);
+
+    // ---- Function 2: vm_step() -> i32 ----
+    // Returns: 0 = executed OK, 1 = halted, 2 = invalid PC
+    // Instruction format (32-bit):
+    //   [31:24] opcode
+    //   [23:20] rd (0..7)
+    //   [19:16] rn (0..7)
+    //   [15:0]  imm16 (for PIXEL: [15:12]=ry, [11:0]=col)
+    // Locals: 0=pc, 1=insn, 2=op, 3=rdAddr, 4=rnAddr, 5=imm, 6=val, 7=px, 8=py
+    const vmStepBody = buildFuncBody([[9, OP.I32]], [
+      // if (mem[ADDR_HALTED] != 0) return 1
+      ...c32(ADDR_HALTED), ...i32Load(0),
+      OP.IF, OP.VOID,
+        ...c32(1), OP.RETURN,
+      OP.END,
+
+      // pc = mem[ADDR_PC]
+      ...c32(ADDR_PC), ...i32Load(0), ...ltee(0),
+      ...c32(768), OP.I32_GE_U,
+      OP.IF, OP.VOID,
+        ...c32(ADDR_HALTED), ...c32(1), ...i32Store(0),
+        ...c32(2), OP.RETURN,
+      OP.END,
+
+      // insn = mem[ADDR_PROG + pc * 4]
+      ...c32(ADDR_PROG), ...lget(0), ...c32(2), OP.I32_SHL, OP.I32_ADD, ...i32Load(0), ...lset(1),
+      // op = (insn >>> 24) & 0xFF
+      ...lget(1), ...c32(24), OP.I32_SHR_U, ...c32(0xFF), OP.I32_AND, ...lset(2),
+      // rdAddr = ((insn >>> 20) & 7) << 2
+      ...lget(1), ...c32(20), OP.I32_SHR_U, ...c32(7), OP.I32_AND, ...c32(2), OP.I32_SHL, ...lset(3),
+      // rnAddr = ((insn >>> 16) & 7) << 2
+      ...lget(1), ...c32(16), OP.I32_SHR_U, ...c32(7), OP.I32_AND, ...c32(2), OP.I32_SHL, ...lset(4),
+      // imm = insn & 0xFFFF
+      ...lget(1), ...c32(0xFFFF), OP.I32_AND, ...lset(5),
+
+      // Default advance PC = pc + 1 (jumps overwrite)
+      ...c32(ADDR_PC), ...lget(0), ...c32(1), OP.I32_ADD, ...i32Store(0),
+      // Increment CYCLE_COUNT
+      ...c32(ADDR_CYCLES), ...c32(ADDR_CYCLES), ...i32Load(0), ...c32(1), OP.I32_ADD, ...i32Store(0),
+
+      // 0x01: MOVI Rd, imm16
+      ...lget(2), ...c32(0x01), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...lget(3), ...lget(5), ...i32Store(0),
+      OP.END,
+
+      // 0x02: ADDI Rd, imm16
+      ...lget(2), ...c32(0x02), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...lget(3), ...lget(3), ...i32Load(0), ...lget(5), OP.I32_ADD, ...i32Store(0),
+      OP.END,
+
+      // 0x03: SUBI Rd, imm16
+      ...lget(2), ...c32(0x03), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...lget(3), ...lget(3), ...i32Load(0), ...lget(5), OP.I32_SUB, ...i32Store(0),
+      OP.END,
+
+      // 0x04: ADD Rd, Rn
+      ...lget(2), ...c32(0x04), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...lget(3), ...lget(3), ...i32Load(0), ...lget(4), ...i32Load(0), OP.I32_ADD, ...i32Store(0),
+      OP.END,
+
+      // 0x05: CMP Rd, imm16 -> FLAGS bit0=Z, bit1=N
+      ...lget(2), ...c32(0x05), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...lget(3), ...i32Load(0), ...lget(5), OP.I32_SUB, ...lset(6),
+        ...c32(ADDR_FLAGS),
+        // Z flag: (val == 0)
+        ...lget(6), OP.I32_EQZ,
+        // N flag: ((val <s 0) << 1)
+        ...lget(6), ...c32(0), OP.I32_LT_S, ...c32(1), OP.I32_SHL,
+        OP.I32_OR, ...i32Store(0),
+      OP.END,
+
+      // 0x06: JMP addr
+      ...lget(2), ...c32(0x06), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...c32(ADDR_PC), ...lget(5), ...i32Store(0),
+      OP.END,
+
+      // 0x07: JNE addr (if !Z)
+      ...lget(2), ...c32(0x07), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...c32(ADDR_FLAGS), ...i32Load(0), ...c32(1), OP.I32_AND, OP.I32_EQZ,
+        OP.IF, OP.VOID,
+          ...c32(ADDR_PC), ...lget(5), ...i32Store(0),
+        OP.END,
+      OP.END,
+
+      // 0x08: JEQ addr (if Z)
+      ...lget(2), ...c32(0x08), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...c32(ADDR_FLAGS), ...i32Load(0), ...c32(1), OP.I32_AND,
+        OP.IF, OP.VOID,
+          ...c32(ADDR_PC), ...lget(5), ...i32Store(0),
+        OP.END,
+      OP.END,
+
+      // 0x09: PUTC Rd (writes low byte to UART ring buffer)
+      ...lget(2), ...c32(0x09), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...c32(ADDR_UART_HD), ...i32Load(0), ...lset(6),
+        ...c32(ADDR_UART), ...lget(6), ...c32(0x0FFF), OP.I32_AND, OP.I32_ADD,
+        ...lget(3), ...i32Load(0), ...c32(0xFF), OP.I32_AND,
+        ...i32Store8(0),
+        ...c32(ADDR_UART_HD), ...lget(6), ...c32(1), OP.I32_ADD, ...i32Store(0),
+      OP.END,
+
+      // 0x0A: PIXEL Rx, Ry, col  (rd=x, rn=y, imm16=col)
+      ...lget(2), ...c32(0x0A), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...lget(3), ...i32Load(0), ...lset(7), // x
+        ...lget(4), ...i32Load(0), ...lset(8), // y
+        ...lget(7), ...c32(FB_W), OP.I32_LT_U,
+        ...lget(8), ...c32(FB_H), OP.I32_LT_U,
+        OP.I32_AND,
+        OP.IF, OP.VOID,
+          // mem[ADDR_FB + y*128 + x] = col & 0xFF
+          ...c32(ADDR_FB),
+          ...lget(8), ...c32(7), OP.I32_SHL, OP.I32_ADD,
+          ...lget(7), OP.I32_ADD,
+          ...lget(5), ...c32(0xFF), OP.I32_AND,
+          ...i32Store8(0),
+        OP.END,
+      OP.END,
+
+      // 0x0B: HALT
+      ...lget(2), ...c32(0x0B), OP.I32_EQ,
+      OP.IF, OP.VOID,
+        ...c32(ADDR_HALTED), ...c32(1), ...i32Store(0),
+        ...c32(1), OP.RETURN,
+      OP.END,
+
+      ...c32(0)
+    ]);
+
+    const codeSec = section(10, vec([crc32Body, vmResetBody, vmStepBody]));
+
+    return new Uint8Array([
+      0x00, 0x61, 0x73, 0x6d, // \0asm
+      0x01, 0x00, 0x00, 0x00, // version 1
+      ...typeSec,
+      ...funcSec,
+      ...memSec,
+      ...exportSec,
+      ...codeSec
+    ]);
+  }
+
+  // =========================================================================
+  // Application State
+  // =========================================================================
+  let wasmExports = null;
+  let wasmMemU8 = null;
+  let wasmMemDV = null;
+  let currentFile = null;       // File object when user selects real .ipsw/.zip
+  let isDemoMode = false;
+  let demoDataMap = new Map();  // filename -> Uint8Array (for demo mode)
+  let entries = [];             // parsed ZIP/ZIP64 central directory entries
+  let ipswMeta = {
+    productVersion: '18.2',
+    productBuildVersion: '22C152',
+    deviceClass: 'iPhone16,1',
+    supportedTypes: ['iPhone16,1'],
+    hasKernel: true,
+    hasIBoot: true,
+    paths: []
+  };
+
+  // =========================================================================
+  // WASM Init
+  // =========================================================================
+  async function initWasm() {
+    const statusEl = document.getElementById('wasmStatus');
+    try {
+      const bytes = buildWasmBinary();
+      const { instance } = await WebAssembly.instantiate(bytes, {});
+      wasmExports = instance.exports;
+      wasmMemU8 = new Uint8Array(wasmExports.memory.buffer);
+      wasmMemDV = new DataView(wasmExports.memory.buffer);
+      wasmExports.vm_reset();
+      const exportNames = Object.keys(wasmExports).join(', ');
+      statusEl.innerHTML = `<span class="ok">OK</span> — Instantiated in browser | Bytecode: ${bytes.length} bytes | Memory: ${MEM_PAGES} pages (${MEM_SIZE / 1024} KB) | Exports: <code>${exportNames}</code>`;
+      refreshVMView();
+      refreshHexDump();
+    } catch (err) {
+      statusEl.textContent = 'WASM Error: ' + err.message;
+      console.error(err);
+    }
+  }
+
+  // =========================================================================
+  // Formatting & Hex Helpers
+  // =========================================================================
+  function hex32(n) {
+    return '0x' + (n >>> 0).toString(16).toUpperCase().padStart(8, '0');
+  }
+  function hex16(n) {
+    return '0x' + (n & 0xFFFF).toString(16).toUpperCase().padStart(4, '0');
+  }
+  function fmtBytes(n) {
+    if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+    if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+    return n + ' B';
+  }
+  function makeHexDump(u8, baseAddr, maxLen = 256) {
+    const len = Math.min(u8.length, maxLen);
+    const lines = [];
+    for (let i = 0; i < len; i += 16) {
+      const addr = (baseAddr + i).toString(16).toUpperCase().padStart(6, '0');
+      let hex = '';
+      let asc = '';
+      for (let j = 0; j < 16; j++) {
+        if (i + j < len) {
+          const b = u8[i + j];
+          hex += b.toString(16).toUpperCase().padStart(2, '0') + ' ';
+          asc += (b >= 32 && b < 127) ? String.fromCharCode(b) : '.';
+        } else {
+          hex += '   ';
+        }
+        if (j === 7) hex += ' ';
+      }
+      lines.push(`${addr}: ${hex} |${asc}|`);
+    }
+    return lines.join('\n');
+  }
+  function readU64LE(dv, off) {
+    const lo = dv.getUint32(off, true);
+    const hi = dv.getUint32(off + 4, true);
+    return hi * 4294967296 + lo;
+  }
+
+  // =========================================================================
+  // Real Client-Side IPSW / ZIP64 Parser (uses file.slice(), no full RAM load)
+  // =========================================================================
+  async function parseZip64(file) {
+    const size = file.size;
+    const tailLen = Math.min(size, 65557);
+    const tailStart = size - tailLen;
+    const tailBuf = await file.slice(tailStart, size).arrayBuffer();
+    const tailDV = new DataView(tailBuf);
+
+    // Search backwards for End of Central Directory (0x06054b50)
+    let eocdOff = -1;
+    for (let i = tailLen - 22; i >= 0; i--) {
+      if (tailDV.getUint32(i, true) === 0x06054b50) {
+        eocdOff = i;
+        break;
+      }
+    }
+    if (eocdOff === -1) throw new Error('ZIP End of Central Directory (0x06054b50) not found.');
+
+    let totalEntries = tailDV.getUint16(eocdOff + 10, true);
+    let cdSize = tailDV.getUint32(eocdOff + 12, true);
+    let cdOffset = tailDV.getUint32(eocdOff + 16, true);
+
+    // Check for ZIP64 EOCD Locator (0x07064b50) immediately before EOCD
+    if (eocdOff >= 20 && tailDV.getUint32(eocdOff - 20, true) === 0x07064b50) {
+      const z64EocdOffset = readU64LE(tailDV, eocdOff - 12);
+      const z64Buf = await file.slice(z64EocdOffset, z64EocdOffset + 56).arrayBuffer();
+      const z64DV = new DataView(z64Buf);
+      if (z64DV.getUint32(0, true) === 0x06064b50) {
+        totalEntries = readU64LE(z64DV, 32);
+        cdSize = readU64LE(z64DV, 40);
+        cdOffset = readU64LE(z64DV, 48);
+      }
+    }
+
+    // Slice ONLY the Central Directory bytes
+    const cdBuf = await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer();
+    const cdDV = new DataView(cdBuf);
+    const cdU8 = new Uint8Array(cdBuf);
+    const dec = new TextDecoder();
+
+    const parsed = [];
+    let p = 0;
+    while (p + 46 <= cdU8.length) {
+      const sig = cdDV.getUint32(p, true);
+      if (sig !== 0x02014b50) break;
+
+      const method = cdDV.getUint16(p + 10, true);
+      const crc32 = cdDV.getUint32(p + 16, true);
+      let compSize = cdDV.getUint32(p + 20, true);
+      let uncompSize = cdDV.getUint32(p + 24, true);
+      const nameLen = cdDV.getUint16(p + 28, true);
+      const extraLen = cdDV.getUint16(p + 30, true);
+      const commentLen = cdDV.getUint16(p + 32, true);
+      let localOffset = cdDV.getUint32(p + 42, true);
+
+      const name = dec.decode(cdU8.subarray(p + 46, p + 46 + nameLen));
+
+      // Parse ZIP64 extra field (0x0001) if needed
+      let ep = p + 46 + nameLen;
+      const extraEnd = ep + extraLen;
+      while (ep + 4 <= extraEnd) {
+        const hdrId = cdDV.getUint16(ep, true);
+        const dataSz = cdDV.getUint16(ep + 2, true);
+        ep += 4;
+        if (hdrId === 0x0001) {
+          let zp = ep;
+          if (uncompSize === 0xFFFFFFFF && zp + 8 <= ep + dataSz) { uncompSize = readU64LE(cdDV, zp); zp += 8; }
+          if (compSize === 0xFFFFFFFF && zp + 8 <= ep + dataSz) { compSize = readU64LE(cdDV, zp); zp += 8; }
+          if (localOffset === 0xFFFFFFFF && zp + 8 <= ep + dataSz) { localOffset = readU64LE(cdDV, zp); zp += 8; }
+        }
+        ep += dataSz;
+      }
+
+      parsed.push({ name, method, crc32, compSize, uncompSize, localOffset });
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+
+    return { totalEntries, entries: parsed };
+  }
+
+  // Extract single entry (capped safely at MAX_DECOMP or partial slice for hex)
+  async function extractEntryBytes(entry, rawCap = MAX_DECOMP) {
+    if (isDemoMode) {
+      const data = demoDataMap.get(entry.name) || new Uint8Array();
+      return data.slice(0, rawCap);
+    }
+    if (!currentFile) throw new Error('No file loaded.');
+
+    // Read local file header (30 bytes) to find exact data offset
+    const lhBuf = await currentFile.slice(entry.localOffset, entry.localOffset + 30).arrayBuffer();
+    const lhDV = new DataView(lhBuf);
+    if (lhDV.getUint32(0, true) !== 0x04034b50) {
+      throw new Error('Invalid Local File Header signature.');
+    }
+    const nameLen = lhDV.getUint16(26, true);
+    const extraLen = lhDV.getUint16(28, true);
+    const dataOffset = entry.localOffset + 30 + nameLen + extraLen;
+
+    if (entry.method === 0) {
+      const readLen = Math.min(entry.compSize, rawCap);
+      const buf = await currentFile.slice(dataOffset, dataOffset + readLen).arrayBuffer();
+      return new Uint8Array(buf);
+    }
+    if (entry.method === 8) {
+      if (entry.uncompSize > MAX_DECOMP) {
+        // For huge compressed entries, just return raw compressed slice for header peeking
+        const sliceLen = Math.min(entry.compSize, 65536);
+        const buf = await currentFile.slice(dataOffset, dataOffset + sliceLen).arrayBuffer();
+        const u8 = new Uint8Array(buf);
+        u8._isPartialCompressed = true;
+        return u8;
+      }
+      const buf = await currentFile.slice(dataOffset, dataOffset + entry.compSize).arrayBuffer();
+      const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const decompBuf = await new Response(stream).arrayBuffer();
+      return new Uint8Array(decompBuf);
+    }
+    throw new Error(`Unsupported compression method: ${entry.method}`);
+  }
+
+  // =========================================================================
+  // XML Plist Metadata Extractor & Magic Detector
+  // =========================================================================
+  function parsePlistNode(node) {
+    if (!node) return null;
+    const tag = node.tagName;
+    if (tag === 'dict') {
+      const obj = {};
+      const ch = node.children;
+      for (let i = 0; i < ch.length; i += 2) {
+        if (ch[i].tagName === 'key' && ch[i + 1]) {
+          obj[ch[i].textContent] = parsePlistNode(ch[i + 1]);
+        }
+      }
+      return obj;
+    }
+    if (tag === 'array') return Array.from(node.children).map(parsePlistNode);
+    if (tag === 'string' || tag === 'date' || tag === 'data') return node.textContent.trim();
+    if (tag === 'integer') return parseInt(node.textContent, 10);
+    if (tag === 'real') return parseFloat(node.textContent);
+    if (tag === 'true') return true;
+    if (tag === 'false') return false;
+    return null;
+  }
+
+  function detectMagic(u8) {
+    const asc = new TextDecoder('latin1').decode(u8.subarray(0, 16));
+    if (asc.startsWith('bplist00')) return 'Binary Plist (bplist00)';
+    if (asc.startsWith('AEA1')) return 'Apple Encrypted Archive (AEA1)';
+    if (asc.includes('IMG4') || asc.includes('IM4P')) return 'IMG4 / IM4P Container';
+    if (asc.startsWith('<?xml') || asc.startsWith('<plist')) return 'XML Property List';
+    if (u8.length > 4 && u8[0] === 0x78 && (u8[1] === 0x9C || u8[1] === 0x01 || u8[1] === 0xDA)) return 'Zlib Stream';
+    if (asc.includes('koly')) return 'DMG (UDIF koly)';
+    return 'Binary / Raw Data';
+  }
+
+  // =========================================================================
+  // UI Rendering for Archive Entries
+  // =========================================================================
+  function renderEntries() {
+    const tbody = document.getElementById('entryTableBody');
+    const filter = document.getElementById('filterInput').value.trim().toLowerCase();
+    const list = filter ? entries.filter(e => e.name.toLowerCase().includes(filter)) : entries;
+    document.getElementById('filterCount').textContent = `Showing ${list.length} of ${entries.length} entries`;
+
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="muted">No matching entries.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '';
+    const cap = Math.min(list.length, 300);
+    for (let i = 0; i < cap; i++) {
+      const e = list[i];
+      const tr = document.createElement('tr');
+      const methodStr = e.method === 0 ? 'Store(0)' : (e.method === 8 ? 'Deflate(8)' : `M${e.method}`);
+      tr.innerHTML = `
+        <td>${e.name}</td>
+        <td>${methodStr}</td>
+        <td class="mono-num">${fmtBytes(e.compSize)}</td>
+        <td class="mono-num">${fmtBytes(e.uncompSize)}</td>
+        <td><code>${hex32(e.crc32)}</code></td>
+        <td style="white-space:nowrap">
+          <button type="button" data-act="inspect">Inspect</button>
+          <button type="button" data-act="crc">Verify CRC (WASM)</button>
+          <button type="button" data-act="hex">Hex/Load Bytes</button>
+        </td>
+      `;
+      tr.querySelector('[data-act="inspect"]').onclick = () => onInspectEntry(e);
+      tr.querySelector('[data-act="crc"]').onclick = () => onVerifyCRC(e);
+      tr.querySelector('[data-act="hex"]').onclick = () => onLoadHexEntry(e);
+      tbody.appendChild(tr);
+    }
+    if (list.length > cap) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="6" class="muted">... ${list.length - cap} more entries hidden; use filter to narrow down.</td>`;
+      tbody.appendChild(tr);
+    }
+  }
+
+  async function onInspectEntry(entry) {
+    const out = document.getElementById('entryInspectOut');
+    out.textContent = `Inspecting ${entry.name}...`;
+    try {
+      const bytes = await extractEntryBytes(entry, 65536);
+      const magic = detectMagic(bytes);
+      let text = `Entry: ${entry.name}\nMethod: ${entry.method === 0 ? 'Store' : 'Deflate'} | Compressed: ${fmtBytes(entry.compSize)} | Uncompressed: ${fmtBytes(entry.uncompSize)} | Header CRC32: ${hex32(entry.crc32)}\nDetected: ${magic}\n`;
+
+      if (bytes._isPartialCompressed) {
+        text += `Note: Uncompressed size exceeds 16 MB cap; showing first ${bytes.length} raw compressed bytes.\n\n`;
+        text += makeHexDump(bytes, 0, 256);
+      } else if (entry.name.toLowerCase().endsWith('.plist') && magic === 'XML Property List') {
+        const xmlStr = new TextDecoder().decode(bytes);
+        const doc = new DOMParser().parseFromString(xmlStr, 'text/xml');
+        const rootDict = doc.querySelector('plist > dict');
+        const obj = parsePlistNode(rootDict) || {};
+
+        const lines = [];
+        if (obj.ProductVersion) { lines.push(`ProductVersion: ${obj.ProductVersion}`); ipswMeta.productVersion = obj.ProductVersion; }
+        if (obj.ProductBuildVersion) { lines.push(`ProductBuildVersion: ${obj.ProductBuildVersion}`); ipswMeta.productBuildVersion = obj.ProductBuildVersion; }
+        if (obj.DeviceClass) { lines.push(`DeviceClass: ${obj.DeviceClass}`); ipswMeta.deviceClass = obj.DeviceClass; }
+        if (Array.isArray(obj.SupportedProductTypes)) {
+          lines.push(`SupportedProductTypes: ${obj.SupportedProductTypes.join(', ')}`);
+          ipswMeta.supportedTypes = obj.SupportedProductTypes;
+        }
+        if (Array.isArray(obj.BuildIdentities)) {
+          lines.push(`BuildIdentities: ${obj.BuildIdentities.length} identities`);
+          const id0 = obj.BuildIdentities[0];
+          if (id0 && id0.Manifest) {
+            const keys = ['KernelCache', 'iBoot', 'iBSS', 'iBEC', 'DeviceTree', 'OS'];
+            for (const k of keys) {
+              const p = id0.Manifest[k]?.Info?.Path;
+              if (p) lines.push(`  - ${k}: ${p}`);
+            }
+          }
+        }
+        text += '\n--- Parsed Plist Metadata ---\n' + (lines.length ? lines.join('\n') : JSON.stringify(obj, null, 2).slice(0, 1500));
+      } else {
+        text += '\n--- Header Hex Dump ---\n' + makeHexDump(bytes, 0, 256);
+      }
+      out.textContent = text;
+    } catch (err) {
+      out.textContent = `Inspect Error: ${err.message}`;
+    }
+  }
+
+  async function onVerifyCRC(entry) {
+    const out = document.getElementById('entryInspectOut');
+    if (!wasmExports) { out.textContent = 'WASM not ready.'; return; }
+    if (entry.uncompSize > SCRATCH_CAP) {
+      out.textContent = `CRC32 Verify Skipped: ${entry.name} (${fmtBytes(entry.uncompSize)}) exceeds WASM scratch buffer (${fmtBytes(SCRATCH_CAP)}). Load a smaller entry (< 240 KB) for full WASM CRC32 check.`;
+      return;
+    }
+    try {
+      const bytes = await extractEntryBytes(entry, SCRATCH_CAP);
+      wasmMemU8.set(bytes, ADDR_SCRATCH);
+      const computed = wasmExports.crc32(ADDR_SCRATCH, bytes.length) >>> 0;
+      const expected = entry.crc32 >>> 0;
+      const match = (computed === expected);
+      out.textContent = `WASM CRC32 Verification: ${entry.name}\n  Bytes Checked: ${bytes.length}\n  ZIP Header CRC32:   ${hex32(expected)}\n  WASM Computed CRC32:${hex32(computed)}\n  Result: ${match ? 'MATCH (VERIFIED)' : 'MISMATCH'}`;
+      refreshHexDump();
+    } catch (err) {
+      out.textContent = `CRC32 Error: ${err.message}`;
+    }
+  }
+
+  async function onLoadHexEntry(entry) {
+    const out = document.getElementById('entryInspectOut');
+    try {
+      const bytes = await extractEntryBytes(entry, Math.min(65536, SCRATCH_CAP));
+      wasmMemU8.fill(0, ADDR_SCRATCH, ADDR_SCRATCH + 1024);
+      wasmMemU8.set(bytes.subarray(0, SCRATCH_CAP), ADDR_SCRATCH);
+      document.getElementById('memRegion').value = '0x4000';
+      refreshHexDump();
+      out.textContent = `Loaded ${Math.min(bytes.length, SCRATCH_CAP)} bytes from "${entry.name}" into WASM scratch memory at 0x4000.`;
+    } catch (err) {
+      out.textContent = `Hex Load Error: ${err.message}`;
+    }
+  }
+
+  // =========================================================================
+  // Synthetic Demo IPSW Generator (so app is immediately interactive)
+  // =========================================================================
+  function loadDemoIPSW() {
+    isDemoMode = true;
+    currentFile = null;
+    demoDataMap.clear();
+
+    const buildManifest = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>ProductVersion</key><string>18.2</string>
+  <key>ProductBuildVersion</key><string>22C152</string>
+  <key>SupportedProductTypes</key><array><string>iPhone16,1</string><string>iPhone16,2</string></array>
+  <key>BuildIdentities</key>
+  <array>
+    <dict>
+      <key>Manifest</key>
+      <dict>
+        <key>KernelCache</key><dict><key>Info</key><dict><key>Path</key><string>kernelcache.release.iphone16</string></dict></dict>
+        <key>iBoot</key><dict><key>Info</key><dict><key>Path</key><string>Firmware/all_flash/iBoot.d83.RELEASE.im4p</string></dict></dict>
+        <key>iBSS</key><dict><key>Info</key><dict><key>Path</key><string>Firmware/dfu/iBSS.d83.RELEASE.im4p</string></dict></dict>
+        <key>iBEC</key><dict><key>Info</key><dict><key>Path</key><string>Firmware/dfu/iBEC.d83.RELEASE.im4p</string></dict></dict>
+        <key>DeviceTree</key><dict><key>Info</key><dict><key>Path</key><string>Firmware/all_flash/DeviceTree.d83ap.im4p</string></dict></dict>
+        <key>OS</key><dict><key>Info</key><dict><key>Path</key><string>044-12345-018.dmg.aea</string></dict></dict>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>`;
+
+    const restorePlist = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>ProductVersion</key><string>18.2</string>
+  <key>ProductBuildVersion</key><string>22C152</string>
+  <key>DeviceClass</key><string>d83ap</string>
+  <key>SupportedProductTypes</key><array><string>iPhone16,1</string></array>
+</dict></plist>`;
+
+    const enc = new TextEncoder();
+    const bmBytes = enc.encode(buildManifest);
+    const rpBytes = enc.encode(restorePlist);
+    const im4pBytes = enc.encode('IMG4\x04IM4P\x04ibot\x00Synthetic demo iBoot payload header');
+    const aeaBytes = enc.encode('AEA1\x00\x00\x00\x00Synthetic AEA encrypted RootFS header');
+    const kBytes = enc.encode('IMG4\x04IM4P\x04krnl\x00Synthetic kernelcache header');
+
+    const addDemo = (name, bytes) => {
+      demoDataMap.set(name, bytes);
+      let crc = 0;
+      if (wasmExports) {
+        wasmMemU8.set(bytes, ADDR_SCRATCH);
+        crc = wasmExports.crc32(ADDR_SCRATCH, bytes.length) >>> 0;
+      }
+      entries.push({ name, method: 0, crc32: crc, compSize: bytes.length, uncompSize: bytes.length, localOffset: 0 });
+    };
+
+    entries = [];
+    addDemo('BuildManifest.plist', bmBytes);
+    addDemo('Restore.plist', rpBytes);
+    addDemo('Firmware/dfu/iBSS.d83.RELEASE.im4p', im4pBytes);
+    addDemo('Firmware/dfu/iBEC.d83.RELEASE.im4p', im4pBytes);
+    addDemo('Firmware/all_flash/iBoot.d83.RELEASE.im4p', im4pBytes);
+    addDemo('Firmware/all_flash/DeviceTree.d83ap.im4p', im4pBytes);
+    addDemo('kernelcache.release.iphone16', kBytes);
+    addDemo('044-12345-018.dmg.aea', aeaBytes);
+
+    ipswMeta = {
+      productVersion: '18.2',
+      productBuildVersion: '22C152',
+      deviceClass: 'iPhone16,1',
+      supportedTypes: ['iPhone16,1'],
+      hasKernel: true,
+      hasIBoot: true
+    };
+
+    document.getElementById('archiveSummary').textContent = `Demo IPSW loaded (${entries.length} synthetic entries).`;
+    renderEntries();
+    onInspectEntry(entries[0]);
+  }
+
+  // =========================================================================
+  // Assembler & Disassembler for WASM VM
+  // =========================================================================
+  const REG_NAMES = ['R0','R1','R2','R3','R4','R5','R6','R7'];
+  const OPCODE_NAMES = {
+    0x00: 'NOP', 0x01: 'MOVI', 0x02: 'ADDI', 0x03: 'SUBI',
+    0x04: 'ADD', 0x05: 'CMP',  0x06: 'JMP',  0x07: 'JNE',
+    0x08: 'JEQ', 0x09: 'PUTC', 0x0A: 'PIXEL',0x0B: 'HALT'
+  };
+
+  function encodeInsn(op, rd = 0, rn = 0, imm = 0) {
+    return (((op & 0xFF) << 24) | ((rd & 7) << 20) | ((rn & 7) << 16) | (imm & 0xFFFF)) >>> 0;
+  }
+
+  function disassemble(insn) {
+    const op = (insn >>> 24) & 0xFF;
+    const rd = (insn >>> 20) & 7;
+    const rn = (insn >>> 16) & 7;
+    const imm = insn & 0xFFFF;
+    const name = OPCODE_NAMES[op] || `OP_${op.toString(16)}`;
+    switch (op) {
+      case 0x00: case 0x0B: return name;
+      case 0x01: case 0x02: case 0x03: case 0x05: return `${name} R${rd}, ${imm}`;
+      case 0x04: return `${name} R${rd}, R${rn}`;
+      case 0x06: case 0x07: case 0x08: return `${name} ${imm}`;
+      case 0x09: return `${name} R${rd}`;
+      case 0x0A: return `${name} R${rd}, R${rn}, ${imm}`;
+      default: return `${name} (${hex32(insn)})`;
+    }
+  }
+
+  function parseReg(tok) {
+    const m = /^R([0-7])$/i.exec(tok.trim());
+    return m ? parseInt(m[1], 10) : -1;
+  }
+
+  function assembleText(src) {
+    const lines = src.split('\n');
+    const labels = {};
+    const raw = [];
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i].split(';')[0].trim();
+      if (!line) continue;
+      if (line.endsWith(':')) {
+        labels[line.slice(0, -1).trim()] = raw.length;
+      } else {
+        raw.push({ text: line, lineNo: i + 1 });
+      }
+    }
+
+    const code = [];
+    const resolveImm = (tok) => {
+      if (labels[tok] !== undefined) return labels[tok];
+      if (/^0x/i.test(tok)) return parseInt(tok, 16) & 0xFFFF;
+      const n = parseInt(tok, 10);
+      if (Number.isNaN(n)) throw new Error(`Invalid immediate/label: "${tok}"`);
+      return n & 0xFFFF;
+    };
+
+    for (const item of raw) {
+      const parts = item.text.replace(/,/g, ' ').split(/\s+/).filter(Boolean);
+      const mnem = parts[0].toUpperCase();
+      if (mnem === 'NOP') code.push(encodeInsn(0x00));
+      else if (mnem === 'HALT') code.push(encodeInsn(0x0B));
+      else if (mnem === 'MOVI') code.push(encodeInsn(0x01, parseReg(parts[1]), 0, resolveImm(parts[2])));
+      else if (mnem === 'ADDI') code.push(encodeInsn(0x02, parseReg(parts[1]), 0, resolveImm(parts[2])));
+      else if (mnem === 'SUBI') code.push(encodeInsn(0x03, parseReg(parts[1]), 0, resolveImm(parts[2])));
+      else if (mnem === 'ADD')  code.push(encodeInsn(0x04, parseReg(parts[1]), parseReg(parts[2]), 0));
+      else if (mnem === 'CMP')  code.push(encodeInsn(0x05, parseReg(parts[1]), 0, resolveImm(parts[2])));
+      else if (mnem === 'JMP')  code.push(encodeInsn(0x06, 0, 0, resolveImm(parts[1])));
+      else if (mnem === 'JNE')  code.push(encodeInsn(0x07, 0, 0, resolveImm(parts[1])));
+      else if (mnem === 'JEQ')  code.push(encodeInsn(0x08, 0, 0, resolveImm(parts[1])));
+      else if (mnem === 'PUTC') code.push(encodeInsn(0x09, parseReg(parts[1]), 0, 0));
+      else if (mnem === 'PIXEL') code.push(encodeInsn(0x0A, parseReg(parts[1]), parseReg(parts[2]), resolveImm(parts[3])));
+      else throw new Error(`Line ${item.lineNo}: Unknown opcode "${mnem}"`);
+    }
+    return code;
+  }
+
+  function loadCodeToWasm(code) {
+    wasmExports.vm_reset();
+    for (let i = 0; i < code.length && i < 768; i++) {
+      wasmMemDV.setUint32(ADDR_PROG + i * 4, code[i], true);
+    }
+    refreshVMView();
+    refreshHexDump();
+  }
+
+  function generateBootStub() {
+    const ver = ipswMeta.productVersion || '18.2';
+    const bld = ipswMeta.productBuildVersion || '22C152';
+    const dev = ipswMeta.deviceClass || 'iPhone';
+    const msg = `[iBSS] ${dev} OK\n[iBEC] Ver ${ver} (${bld})\n[iBoot] FB init...\n[KERNEL] Halted.\n`;
+
+    const lines = ['; Auto-generated boot stub from IPSW metadata'];
+    for (let i = 0; i < msg.length; i++) {
+      lines.push(`MOVI R0, ${msg.charCodeAt(i)}`);
+      lines.push('PUTC R0');
+    }
+    // Draw a simple Apple-inspired monochrome progress bar on the 128x64 framebuffer
+    lines.push('; Draw progress bar at y=30..34, x=20..107');
+    lines.push('MOVI R1, 20');
+    lines.push('MOVI R2, 30');
+    lines.push('bar_loop:');
+    lines.push('PIXEL R1, R2, 255');
+    lines.push('MOVI R3, 32');
+    lines.push('PIXEL R1, R3, 255');
+    lines.push('ADDI R1, 1');
+    lines.push('CMP R1, 108');
+    lines.push('JNE bar_loop');
+    // Draw simple boot square icon above bar
+    lines.push('MOVI R1, 60');
+    lines.push('MOVI R2, 16');
+    lines.push('icon_x:');
+    lines.push('PIXEL R1, R2, 255');
+    lines.push('MOVI R3, 22');
+    lines.push('PIXEL R1, R3, 255');
+    lines.push('ADDI R1, 1');
+    lines.push('CMP R1, 68');
+    lines.push('JNE icon_x');
+    lines.push('HALT');
+
+    const src = lines.join('\n');
+    document.getElementById('asmInput').value = src;
+    const code = assembleText(src);
+    loadCodeToWasm(code);
+    document.getElementById('asmStatus').textContent = `Assembled ${code.length} instructions into 0x0400.`;
+  }
+
+  // =========================================================================
+  // VM View Refresh (Registers, Disassembly, UART, Framebuffer, Hex)
+  // =========================================================================
+  const fbCtx = document.getElementById('fbCanvas').getContext('2d');
+  const fbImg = fbCtx.createImageData(FB_W, FB_H);
+
+  function refreshVMView() {
+    if (!wasmExports) return;
+
+    const regBody = document.getElementById('regTableBody');
+    let rows = '';
+    for (let i = 0; i < 8; i += 2) {
+      const a = wasmMemDV.getUint32(ADDR_STATE + i * 4, true);
+      const b = wasmMemDV.getUint32(ADDR_STATE + (i + 1) * 4, true);
+      rows += `<tr>
+        <td><b>R${i}</b></td><td><code>${hex32(a)}</code> (${a})</td>
+        <td><b>R${i+1}</b></td><td><code>${hex32(b)}</code> (${b})</td>
+      </tr>`;
+    }
+    const sp = wasmMemDV.getUint32(ADDR_SP, true);
+    const pc = wasmMemDV.getUint32(ADDR_PC, true);
+    const fl = wasmMemDV.getUint32(ADDR_FLAGS, true);
+    const hl = wasmMemDV.getUint32(ADDR_HALTED, true);
+    const cy = wasmMemDV.getUint32(ADDR_CYCLES, true);
+    rows += `<tr>
+      <td><b>SP</b></td><td><code>${hex16(sp)}</code></td>
+      <td><b>PC</b></td><td><code>${hex16(pc)}</code></td>
+    </tr>`;
+    rows += `<tr>
+      <td><b>FLAGS</b></td><td>Z=${fl & 1} N=${(fl >> 1) & 1}</td>
+      <td><b>CYCLES</b></td><td>${cy} (${hl ? 'HALTED' : 'READY'})</td>
+    </tr>`;
+    regBody.innerHTML = rows;
+
+    const nextInsn = wasmMemDV.getUint32(ADDR_PROG + pc * 4, true);
+    document.getElementById('disasmOut').textContent = `PC=${hex16(pc)}  [${hex32(nextInsn)}]  ${disassemble(nextInsn)}`;
+
+    const uartHead = wasmMemDV.getUint32(ADDR_UART_HD, true);
+    const uartLen = Math.min(uartHead, UART_CAP);
+    const uartStr = new TextDecoder().decode(wasmMemU8.subarray(ADDR_UART, ADDR_UART + uartLen));
+    document.getElementById('uartOut').textContent = uartStr || '(no UART output yet)';
+
+    // Render 128x64 Framebuffer
+    const d = fbImg.data;
+    for (let i = 0; i < FB_W * FB_H; i++) {
+      const v = wasmMemU8[ADDR_FB + i];
+      const o = i * 4;
+      d[o] = v; d[o + 1] = v; d[o + 2] = v; d[o + 3] = 255;
+    }
+    fbCtx.putImageData(fbImg, 0, 0);
+  }
+
+  function refreshHexDump() {
+    if (!wasmMemU8) return;
+    const base = parseInt(document.getElementById('memRegion').value, 16);
+    const len = Math.max(16, Math.min(2048, parseInt(document.getElementById('memLen').value, 10) || 256));
+    document.getElementById('hexDumpOut').textContent = makeHexDump(wasmMemU8.subarray(base, base + len), base, len);
+  }
+
+  // =========================================================================
+  // Event Wiring
+  // =========================================================================
+  document.getElementById('ipswFile').addEventListener('change', async (ev) => {
+    const file = ev.target.files[0];
+    if (!file) return;
+    isDemoMode = false;
+    currentFile = file;
+    document.getElementById('archiveSummary').textContent = `Parsing ${file.name} (${fmtBytes(file.size)})...`;
+    try {
+      const res = await parseZip64(file);
+      entries = res.entries;
+      document.getElementById('archiveSummary').textContent = `Loaded ${file.name} (${fmtBytes(file.size)}) — ${entries.length} entries parsed via slice().`;
+      renderEntries();
+      const bm = entries.find(e => e.name.toLowerCase().endsWith('buildmanifest.plist'));
+      if (bm) onInspectEntry(bm);
+    } catch (err) {
+      document.getElementById('archiveSummary').textContent = 'Parse Error: ' + err.message;
+    }
+  });
+
+  document.getElementById('btnLoadDemo').onclick = loadDemoIPSW;
+  document.getElementById('filterInput').oninput = renderEntries;
+  document.getElementById('btnLoadStub').onclick = generateBootStub;
+  document.getElementById('btnRefreshHex').onclick = refreshHexDump;
+  document.getElementById('memRegion').onchange = refreshHexDump;
+
+  document.getElementById('btnStep').onclick = () => {
+    if (!wasmExports) return;
+    const r = wasmExports.vm_step();
+    document.getElementById('vmQuickStatus').textContent = r === 1 ? 'Halted' : 'Stepped';
+    refreshVMView();
+  };
+
+  document.getElementById('btnRun').onclick = () => {
+    if (!wasmExports) return;
+    const max = Math.max(1, Math.min(50000, parseInt(document.getElementById('maxCycles').value, 10) || 5000));
+    let steps = 0;
+    let r = 0;
+    while (steps < max) {
+      r = wasmExports.vm_step();
+      steps++;
+      if (r !== 0) break;
+    }
+    document.getElementById('vmQuickStatus').textContent = r === 1 ? `Halted after ${steps} steps` : `Ran ${steps} steps (limit)`;
+    refreshVMView();
+    refreshHexDump();
+  };
+
+  document.getElementById('btnReset').onclick = () => {
+    if (!wasmExports) return;
+    wasmExports.vm_reset();
+    document.getElementById('vmQuickStatus').textContent = 'Reset';
+    refreshVMView();
+    refreshHexDump();
+  };
+
+  document.getElementById('btnAssemble').onclick = () => {
+    try {
+      const code = assembleText(document.getElementById('asmInput').value);
+      loadCodeToWasm(code);
+      document.getElementById('asmStatus').textContent = `Assembled ${code.length} instructions into 0x0400.`;
+    } catch (err) {
+      document.getElementById('asmStatus').textContent = 'Assemble Error: ' + err.message;
+    }
+  };
+
+  // Boot
+  initWasm().then(() => {
+    loadDemoIPSW();
+    generateBootStub();
+  });
+})();
+</script>
+</body>
+</html>
